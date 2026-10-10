@@ -6,8 +6,8 @@ from django.db.models import Q
 from datetime import date, datetime, timedelta
 import urllib.parse
 
-from .models import Location, Car, BookingRequest, Booking, CarReview
-from .forms import BookingForm, BookingLookupForm, CarReviewForm, CarForm
+from .models import Location, Car, BookingRequest, Booking, CarReview, RentalPolicy
+from .forms import BookingForm, BookingLookupForm, CarReviewForm, CarForm, RentalPolicyForm
 from .services import NotificationService
 
 
@@ -419,13 +419,15 @@ def about_view(request):
 
 
 def rental_policy_view(request):
-    """Render dedicated Vehicle Care & Damage Policy page."""
-    return render(request, 'rentals/rental_policy.html')
+    """Render dedicated Vehicle Care & Damage Policy page with dynamic owner policy."""
+    policy = RentalPolicy.get_active_policy()
+    return render(request, 'rentals/rental_policy.html', {'policy': policy})
 
 
 def rental_rules_view(request):
-    """Render practical rental rules and guidelines."""
-    return render(request, 'rentals/rental_rules.html')
+    """Render practical rental rules and guidelines with dynamic owner rules."""
+    policy = RentalPolicy.get_active_policy()
+    return render(request, 'rentals/rental_rules.html', {'policy': policy})
 
 
 def privacy_view(request):
@@ -637,5 +639,31 @@ def admin_car_delete_view(request, car_id):
             car.delete()
             messages.success(request, f"🗑️ {car_name} was removed from the fleet.")
     return redirect('admin_manage_cars')
+
+
+@login_required(login_url='owner_login')
+def admin_rental_policy_view(request):
+    """Allow owner to view and edit the Vehicle Care & Damage Responsibility Policy from the custom admin portal."""
+    policy = RentalPolicy.get_active_policy()
+    if request.method == 'POST':
+        form = RentalPolicyForm(request.POST, instance=policy)
+        if form.is_valid():
+            updated_policy = form.save(commit=False)
+            updated_policy.updated_by = request.user
+            updated_policy.save()
+            messages.success(
+                request,
+                "🎉 Rental Policy updated successfully! The new policy terms are now live on the public website."
+            )
+            return redirect('admin_rental_policy')
+        else:
+            messages.error(request, "Please check and correct the errors below before saving.")
+    else:
+        form = RentalPolicyForm(instance=policy)
+
+    return render(request, 'rentals/admin_policy_edit.html', {
+        'form': form,
+        'policy': policy,
+    })
 
 

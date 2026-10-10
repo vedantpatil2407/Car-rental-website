@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.utils.html import format_html
 import urllib.parse
-from .models import Location, Car, BookingRequest, CarReview
+from .models import Location, Car, BookingRequest, CarReview, RentalPolicy
 
 
 @admin.register(Location)
@@ -148,3 +148,31 @@ class CarReviewAdmin(admin.ModelAdmin):
     @admin.action(description="Mark selected as Verified Renters")
     def mark_as_verified(self, request, queryset):
         queryset.update(is_verified_renter=True)
+
+
+@admin.register(RentalPolicy)
+class RentalPolicyAdmin(admin.ModelAdmin):
+    list_display = ('title', 'version', 'updated_at', 'updated_by')
+    fieldsets = (
+        ('Policy Document Header', {
+            'fields': ('title', 'version', 'subtitle')
+        }),
+        ('Section 1', {
+            'fields': ('section_1_title', 'section_1_text')
+        }),
+        ('Section 2', {
+            'fields': ('section_2_title', 'section_2_text')
+        }),
+        ('Section 3', {
+            'fields': ('section_3_title', 'section_3_text')
+        }),
+        ('Section 4', {
+            'fields': ('section_4_title', 'section_4_text')
+        }),
+        ('Section 5', {
+            'fields': ('section_5_title', 'section_5_text')
+        }),
+        ('Additional Guidelines', {
+            'fields': ('additional_terms',)
+        }),
+    )

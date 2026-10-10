@@ -1,0 +1,335 @@
+{% extends 'admin_base.html' %}
+{% load static %}
+
+{% block title %}Manage Rental Policies & Rules &bull; Owner Portal{% endblock %}
+
+{% block page_title %}Rental Policy & Rules Management{% endblock %}
+
+{% block admin_content %}
+<!-- Navigation & Quick Links -->
+<div class="flex items-center justify-between" style="margin-bottom: 24px; flex-wrap: wrap; gap: 12px;">
+  <div class="flex items-center gap-2">
+    <a href="{% url 'admin_shell_preview' %}" class="btn btn-secondary btn-sm" style="display: inline-flex; align-items: center; gap: 6px;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
+      <span>Dashboard</span>
+    </a>
+    <span style="color: var(--color-text-muted); font-size: 0.85rem;">/</span>
+    <span style="color: var(--color-text-secondary); font-size: 0.85rem; font-weight: 600;">
+      Policy & Practical Rules Control Center
+    </span>
+  </div>
+
+  <div class="flex items-center gap-2" style="flex-wrap: wrap;">
+    <a href="{% url 'rental_policy' %}" target="_blank" class="btn btn-secondary btn-sm" style="display: inline-flex; align-items: center; gap: 6px;" title="Preview public damage & care policy">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+      <span>Public Policy ↗</span>
+    </a>
+    <a href="{% url 'rental_rules' %}" target="_blank" class="btn btn-secondary btn-sm" style="display: inline-flex; align-items: center; gap: 6px;" title="Preview public rental rules">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+      <span>Public Rules ↗</span>
+    </a>
+    <a href="/admin/rentals/rentalpolicy/" target="_blank" class="btn btn-secondary btn-sm" title="Open Django admin backend">
+      <span>Django Admin ↗</span>
+    </a>
+  </div>
+</div>
+
+<!-- Sync Status Notice Banner -->
+<div class="notice-banner notice-success" style="margin-bottom: 24px;">
+  <svg class="notice-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+  <div>
+    <strong>Full Control Center:</strong> You can edit both the <strong>Vehicle Care & Damage Responsibility Policy</strong> and the <strong>Rental Rules & Practical Guidelines</strong> below. Any changes saved here update the database and reflect live immediately across the public website.
+  </div>
+</div>
+
+{% if form.errors %}
+<div class="card" style="background-color: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.4); padding: 16px 20px; margin-bottom: 24px; border-radius: var(--radius-md);">
+  <div style="font-weight: 700; color: #F87171; margin-bottom: 6px; display: flex; align-items: center; gap: 8px;">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+    <span>Please correct the errors in the form:</span>
+  </div>
+  <ul style="margin: 0; padding-left: 20px; color: var(--color-text-secondary); font-size: 0.875rem;">
+    {% for field in form %}
+      {% for error in field.errors %}
+        <li><strong>{{ field.label }}:</strong> {{ error }}</li>
+      {% endfor %}
+    {% endfor %}
+    {% for error in form.non_field_errors %}
+      <li>{{ error }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<form method="POST" id="policyManageForm">
+  {% csrf_token %}
+
+  <!-- Quick Jump Anchors -->
+  <div class="flex gap-2" style="margin-bottom: 20px; flex-wrap: wrap;">
+    <a href="#policySection" class="btn btn-secondary btn-sm" style="border-color: rgba(0, 210, 255, 0.4); color: var(--color-primary-light);">
+      📋 Section A: Vehicle Care & Damage Policy
+    </a>
+    <a href="#rulesSection" class="btn btn-secondary btn-sm" style="border-color: rgba(245, 158, 11, 0.4); color: #FBBF24;">
+      📜 Section B: Practical Rental Rules & Guidelines
+    </a>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- SECTION A: VEHICLE CARE & DAMAGE RESPONSIBILITY POLICY   -->
+  <!-- ======================================================== -->
+  <div id="policySection" style="margin-bottom: 32px;">
+    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px;">
+      <span class="badge" style="background: rgba(0, 210, 255, 0.15); color: var(--color-primary-light); font-size: 0.8rem; padding: 4px 10px;">
+        PART A &bull; RENTAL POLICY
+      </span>
+      <h3 style="margin: 0; font-size: 1.25rem; font-weight: 700;">Vehicle Care & Damage Responsibility Policy</h3>
+    </div>
+
+    <!-- 1. Header & Version Identification -->
+    <div class="card" style="margin-bottom: 20px;">
+      <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--color-border);">
+        <div style="width: 32px; height: 32px; border-radius: 8px; background: rgba(0, 210, 255, 0.15); display: flex; align-items: center; justify-content: center; color: var(--color-primary);">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+        </div>
+        <div>
+          <h4 style="margin: 0; font-size: 1.05rem; font-weight: 700;">Policy Heading & Version</h4>
+          <div style="font-size: 0.775rem; color: var(--color-text-muted);">Main policy headline, version tag, and introductory summary</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-4">
+        <div class="form-group">
+          <label class="form-label form-label-required" for="{{ form.title.id_for_label }}">Policy Heading / Title</label>
+          {{ form.title }}
+          <span style="font-size: 0.75rem; color: var(--color-text-muted);">Displayed on /rental-policy/</span>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label form-label-required" for="{{ form.version.id_for_label }}">Version Tag</label>
+          {{ form.version }}
+          <span style="font-size: 0.75rem; color: var(--color-text-muted);">e.g. "1.0", "2.1", or "Updated 2026"</span>
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-top: 14px; margin-bottom: 0;">
+        <label class="form-label" for="{{ form.subtitle.id_for_label }}">Introductory Summary</label>
+        {{ form.subtitle }}
+        <span style="font-size: 0.75rem; color: var(--color-text-muted);">Brief overview displayed directly beneath the title</span>
+      </div>
+    </div>
+
+    <!-- 2. Core Policy Clauses -->
+    <div class="card" style="margin-bottom: 20px;">
+      <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--color-border);">
+        <div style="width: 32px; height: 32px; border-radius: 8px; background: rgba(52, 211, 153, 0.15); display: flex; align-items: center; justify-content: center; color: #34D399;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+        </div>
+        <div>
+          <h4 style="margin: 0; font-size: 1.05rem; font-weight: 700;">Policy Clauses (Sections 1 to 5)</h4>
+          <div style="font-size: 0.775rem; color: var(--color-text-muted);">Core legal and operational clauses for damage, custody, and settlement</div>
+        </div>
+      </div>
+
+      <!-- Section 1 -->
+      <div style="background-color: var(--color-bg-alt); padding: 18px; border-radius: var(--radius-md); border: 1px solid var(--color-border); margin-bottom: 16px;">
+        <div class="form-group" style="margin-bottom: 10px;">
+          <label class="form-label form-label-required" for="{{ form.section_1_title.id_for_label }}">Clause 1 Title</label>
+          {{ form.section_1_title }}
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label form-label-required" for="{{ form.section_1_text.id_for_label }}">Clause 1 Content</label>
+          {{ form.section_1_text }}
+        </div>
+      </div>
+
+      <!-- Section 2 -->
+      <div style="background-color: var(--color-bg-alt); padding: 18px; border-radius: var(--radius-md); border: 1px solid var(--color-border); margin-bottom: 16px;">
+        <div class="form-group" style="margin-bottom: 10px;">
+          <label class="form-label form-label-required" for="{{ form.section_2_title.id_for_label }}">Clause 2 Title</label>
+          {{ form.section_2_title }}
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label form-label-required" for="{{ form.section_2_text.id_for_label }}">Clause 2 Content</label>
+          {{ form.section_2_text }}
+        </div>
+      </div>
+
+      <!-- Section 3 -->
+      <div style="background-color: var(--color-bg-alt); padding: 18px; border-radius: var(--radius-md); border: 1px solid var(--color-border); margin-bottom: 16px;">
+        <div class="form-group" style="margin-bottom: 10px;">
+          <label class="form-label form-label-required" for="{{ form.section_3_title.id_for_label }}">Clause 3 Title</label>
+          {{ form.section_3_title }}
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label form-label-required" for="{{ form.section_3_text.id_for_label }}">Clause 3 Content</label>
+          {{ form.section_3_text }}
+        </div>
+      </div>
+
+      <!-- Section 4 -->
+      <div style="background-color: var(--color-bg-alt); padding: 18px; border-radius: var(--radius-md); border: 1px solid var(--color-border); margin-bottom: 16px;">
+        <div class="form-group" style="margin-bottom: 10px;">
+          <label class="form-label form-label-required" for="{{ form.section_4_title.id_for_label }}">Clause 4 Title</label>
+          {{ form.section_4_title }}
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label form-label-required" for="{{ form.section_4_text.id_for_label }}">Clause 4 Content</label>
+          {{ form.section_4_text }}
+        </div>
+      </div>
+
+      <!-- Section 5 -->
+      <div style="background-color: var(--color-bg-alt); padding: 18px; border-radius: var(--radius-md); border: 1px solid var(--color-border); margin-bottom: 0;">
+        <div class="form-group" style="margin-bottom: 10px;">
+          <label class="form-label form-label-required" for="{{ form.section_5_title.id_for_label }}">Clause 5 Title</label>
+          {{ form.section_5_title }}
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label form-label-required" for="{{ form.section_5_text.id_for_label }}">Clause 5 Content</label>
+          {{ form.section_5_text }}
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Policy Additional Terms -->
+    <div class="card">
+      <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--color-border);">
+        <div style="width: 32px; height: 32px; border-radius: 8px; background: rgba(168, 85, 247, 0.15); display: flex; align-items: center; justify-content: center; color: #C084FC;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+        </div>
+        <div>
+          <h4 style="margin: 0; font-size: 1.05rem; font-weight: 700;">Policy Additional Terms & Notes (Optional)</h4>
+          <div style="font-size: 0.775rem; color: var(--color-text-muted);">Extra clauses displayed at the bottom of the public policy page</div>
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-bottom: 0;">
+        <label class="form-label" for="{{ form.additional_terms.id_for_label }}">Additional Policy Terms</label>
+        {{ form.additional_terms }}
+        <span style="font-size: 0.75rem; color: var(--color-text-muted);">Displays in a special callout on /rental-policy/</span>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ======================================================== -->
+  <!-- SECTION B: RENTAL RULES & PRACTICAL GUIDELINES           -->
+  <!-- ======================================================== -->
+  <div id="rulesSection" style="margin-bottom: 32px; padding-top: 10px;">
+    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px;">
+      <span class="badge" style="background: rgba(245, 158, 11, 0.15); color: #FBBF24; font-size: 0.8rem; padding: 4px 10px;">
+        PART B &bull; RENTAL RULES
+      </span>
+      <h3 style="margin: 0; font-size: 1.25rem; font-weight: 700;">Rental Rules & Practical Guidelines</h3>
+      <span style="font-size: 0.8rem; color: var(--color-text-muted);">(Applies to <a href="{% url 'rental_rules' %}" target="_blank" style="color: var(--color-primary-light);">/rental-rules/</a>)</span>
+    </div>
+
+    <!-- Rules Header -->
+    <div class="card" style="margin-bottom: 20px;">
+      <div class="grid grid-cols-2 gap-4">
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label form-label-required" for="{{ form.rules_title.id_for_label }}">Rules Page Title</label>
+          {{ form.rules_title }}
+          <span style="font-size: 0.75rem; color: var(--color-text-muted);">Displayed as main title on /rental-rules/</span>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label" for="{{ form.rules_subtitle.id_for_label }}">Rules Intro Subtitle</label>
+          {{ form.rules_subtitle }}
+          <span style="font-size: 0.75rem; color: var(--color-text-muted);">Brief subtitle on /rental-rules/</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Practical Rules Cards -->
+    <div class="card">
+      <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--color-border);">
+        <div style="width: 32px; height: 32px; border-radius: 8px; background: rgba(245, 158, 11, 0.15); display: flex; align-items: center; justify-content: center; color: #FBBF24;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+        </div>
+        <div>
+          <h4 style="margin: 0; font-size: 1.05rem; font-weight: 700;">Operational Rule Cards</h4>
+          <div style="font-size: 0.775rem; color: var(--color-text-muted);">Specific requirements for drivers, fuel, deposit, and safety</div>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 16px;">
+        <!-- Driver Eligibility -->
+        <div style="background-color: var(--color-bg-alt); padding: 18px; border-radius: var(--radius-md); border: 1px solid var(--color-border);">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label form-label-required" for="{{ form.rule_driver_eligibility.id_for_label }}">
+              1. Driver Eligibility Terms (License, Age, Experience)
+            </label>
+            {{ form.rule_driver_eligibility }}
+          </div>
+        </div>
+
+        <!-- Fuel Policy -->
+        <div style="background-color: var(--color-bg-alt); padding: 18px; border-radius: var(--radius-md); border: 1px solid var(--color-border);">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label form-label-required" for="{{ form.rule_fuel_policy.id_for_label }}">
+              2. Fuel Policy (Same-to-Same, Expenses)
+            </label>
+            {{ form.rule_fuel_policy }}
+          </div>
+        </div>
+
+        <!-- Security Deposit -->
+        <div style="background-color: var(--color-bg-alt); padding: 18px; border-radius: var(--radius-md); border: 1px solid var(--color-border);">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label form-label-required" for="{{ form.rule_security_deposit.id_for_label }}">
+              3. Security Deposit Terms & Refund Process
+            </label>
+            {{ form.rule_security_deposit }}
+          </div>
+        </div>
+
+        <!-- Speed Limits & Safety -->
+        <div style="background-color: var(--color-bg-alt); padding: 18px; border-radius: var(--radius-md); border: 1px solid var(--color-border);">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label form-label-required" for="{{ form.rule_speed_safety.id_for_label }}">
+              4. Speed Limits, GPS Tracking & Safety Compliance
+            </label>
+            {{ form.rule_speed_safety }}
+          </div>
+        </div>
+
+        <!-- Additional Rules -->
+        <div style="background-color: var(--color-bg-alt); padding: 18px; border-radius: var(--radius-md); border: 1px solid var(--color-border);">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label" for="{{ form.rule_additional.id_for_label }}">
+              5. Additional Practical Guidelines (Smoking penalties, pets, cleaning, interstate permits)
+            </label>
+            {{ form.rule_additional }}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Submit / Save Bar -->
+  <div class="card card-elevated" style="padding: 20px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; border: 1px solid rgba(0, 210, 255, 0.35); position: sticky; bottom: 20px; z-index: 10; background: rgba(19, 27, 44, 0.95); backdrop-filter: blur(12px);">
+    <div>
+      <div style="font-weight: 700; color: var(--color-text-primary); font-size: 1rem;">Ready to Publish Policy & Rule Updates?</div>
+      <div style="font-size: 0.8rem; color: var(--color-text-muted);">
+        {% if policy.updated_at %}
+          Last saved: {{ policy.updated_at|date:"M d, Y H:i" }} {% if policy.updated_by %}&bull; by {{ policy.updated_by.username }}{% endif %}
+        {% else %}
+          Changes will take effect immediately across all customer pages.
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="flex gap-2" style="flex-wrap: wrap; width: auto;">
+      <a href="{% url 'admin_shell_preview' %}" class="btn btn-secondary">
+        Cancel
+      </a>
+      <button type="submit" class="btn btn-primary" style="padding: 12px 24px; font-weight: 700; font-size: 1rem;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+        <span>Save All Policies & Rules</span>
+      </button>
+    </div>
+  </div>
+</form>
+{% endblock %}

@@ -2,7 +2,7 @@ from django.test import TestCase, Client
 from django.urls import reverse
 from django.contrib.auth.models import User
 from datetime import date, timedelta
-from rentals.models import Location, Car, BookingRequest, Booking
+from rentals.models import Location, Car, BookingRequest, Booking, RentalPolicy
 from rentals.services import NotificationService
 
 
@@ -43,7 +43,7 @@ class Part1FrontendAndBrandingTests(TestCase):
 
     def test_policy_and_rules_pages(self):
         """Test rental policy, rules, contact, about, and privacy pages."""
-        pages = ['rental_policy', 'rental_rules', 'contact', 'about', 'privacy', 'admin_shell_preview', 'booking_lookup']
+        pages = ['rental_policy', 'rental_rules', 'contact', 'about', 'privacy', 'booking_lookup']
         for page_name in pages:
             response = self.client.get(reverse(page_name))
             self.assertEqual(response.status_code, 200, f"Page {page_name} failed to load.")
@@ -349,6 +349,8 @@ class CustomerReviewsAndRatingTests(TestCase):
 class OwnerFleetManagementTests(TestCase):
     def setUp(self):
         self.client = Client()
+        self.owner = User.objects.create_superuser('testowner', 'owner@example.com', 'ownerpass123')
+        self.client.force_login(self.owner)
         self.car = Car.objects.create(
             brand="Hyundai",
             model="Verna SX",
@@ -450,6 +452,66 @@ class OwnerFleetManagementTests(TestCase):
         self.assertEqual(resp.status_code, 302)
         self.car.refresh_from_db()
         self.assertTrue(self.car.is_featured)
+
+
+class OwnerRentalPolicyTests(TestCase):
+    def setUp(self):
+        self.client = Client()
+        self.owner = User.objects.create_superuser('policyowner', 'policy@example.com', 'ownerpass123')
+        self.client.force_login(self.owner)
+
+    def test_anonymous_access_redirects_to_login(self):
+        """Test anonymous visitor trying to access admin rental policy edit is redirected to owner login."""
+        anon_client = Client()
+        resp = anon_client.get(reverse('admin_rental_policy'))
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn(reverse('owner_login'), resp.url)
+
+    def test_owner_can_access_policy_edit_page(self):
+        """Test logged-in owner can load the policy edit page in the admin portal."""
+        resp = self.client.get(reverse('admin_rental_policy'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Rental Policy & Vehicle Care Management")
+        self.assertContains(resp, "Save & Apply to Public Website")
+
+    def test_owner_can_edit_policy_and_changes_apply_to_public_page(self):
+        """Test owner edits policy and changes are immediately reflected on public /rental-policy/."""
+        post_data = {
+            'title': 'Customized Goa Freedom Vehicle Policy',
+            'version': '2.5 Beta',
+            'subtitle': 'Updated guidelines for safe coastal self-driving.',
+            'section_1_title': '1. Vehicle Care & Safe Driving',
+            'section_1_text': 'Drive responsibly and avoid beach sands and salt water immersion.',
+            'section_2_title': '2. Returning Car & Inspection',
+            'section_2_text': 'Return the car on time with clean interior.',
+            'section_3_title': '3. Pre-Drive Walkaround',
+            'section_3_text': 'Conduct a 360-degree video inspection before taking keys.',
+            'section_4_title': '4. 24/7 Breakdown Hotline',
+            'section_4_text': 'Call our hotline immediately in case of puncture or mechanical issue.',
+            'section_5_title': '5. Security Deposit Release',
+            'section_5_text': 'Full deposit refunded upon physical check-in within 30 minutes.',
+            'additional_terms': 'Strictly no off-road racing or unauthorized drivers permitted.'
+        }
+        resp = self.client.post(reverse('admin_rental_policy'), post_data)
+        self.assertEqual(resp.status_code, 302)
+
+        # Verify DB update
+        policy = RentalPolicy.get_active_policy()
+        self.assertEqual(policy.title, 'Customized Goa Freedom Vehicle Policy')
+        self.assertEqual(policy.version, '2.5 Beta')
+        self.assertEqual(policy.section_1_text, 'Drive responsibly and avoid beach sands and salt water immersion.')
+        self.assertEqual(policy.additional_terms, 'Strictly no off-road racing or unauthorized drivers permitted.')
+        self.assertEqual(policy.updated_by, self.owner)
+
+        # Verify changes appear on the public /rental-policy/ page
+        anon_client = Client()
+        pub_resp = anon_client.get(reverse('rental_policy'))
+        self.assertEqual(pub_resp.status_code, 200)
+        self.assertContains(pub_resp, 'Customized Goa Freedom Vehicle Policy')
+        self.assertContains(pub_resp, '2.5 Beta')
+        self.assertContains(pub_resp, 'Drive responsibly and avoid beach sands and salt water immersion.')
+        self.assertContains(pub_resp, 'Strictly no off-road racing or unauthorized drivers permitted.')
+
 
 
 

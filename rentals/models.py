@@ -345,3 +345,113 @@ class CarReview(models.Model):
 
     def __str__(self):
         return f"{self.customer_name} ({self.rating}★) — {self.car}"
+
+
+class RentalPolicy(models.Model):
+    """Dynamic Vehicle Care & Damage Responsibility Policy managed by the owner."""
+    title = models.CharField(
+        max_length=200,
+        default="Vehicle Care & Damage Responsibility Policy",
+        help_text="Primary policy title"
+    )
+    version = models.CharField(
+        max_length=50,
+        default="1.0",
+        help_text="Version identifier (e.g. 1.0 or October 2026)"
+    )
+    subtitle = models.TextField(
+        blank=True,
+        default="Essential terms governing vehicle custody, pre-rental inspections, incident reporting, and damage settlement.",
+        help_text="Introductory summary"
+    )
+    section_1_title = models.CharField(
+        max_length=150,
+        default="1. Care & Custody of Vehicle"
+    )
+    section_1_text = models.TextField(
+        default="The renter is responsible for taking reasonable care of the vehicle throughout the rental period. The renter must operate the vehicle in compliance with traffic regulations and road safety standards."
+    )
+    section_2_title = models.CharField(
+        max_length=150,
+        default="2. Return Condition & Damage Responsibility"
+    )
+    section_2_text = models.TextField(
+        default="The vehicle must be returned in the agreed condition. Any new damage, accident-related damage or loss caused during the rental period may result in charges to the renter according to the agreed rental terms and applicable law."
+    )
+    section_3_title = models.CharField(
+        max_length=150,
+        default="3. Pre-Rental Condition Inspection"
+    )
+    section_3_text = models.TextField(
+        default="Any existing damage, scratches, or cosmetic marks should be identified, verified, and documented between the owner and the renter before or at the time of vehicle pickup."
+    )
+    section_4_title = models.CharField(
+        max_length=150,
+        default="4. Incident & Breakdown Reporting"
+    )
+    section_4_text = models.TextField(
+        default="The renter must inform the owner immediately if an accident, damage, breakdown or other incident occurs during the rental period to facilitate proper documentation and assistance."
+    )
+    section_5_title = models.CharField(
+        max_length=150,
+        default="5. Post-Rental Assessment & Settlement"
+    )
+    section_5_text = models.TextField(
+        default="New damage discovered after the rental may be assessed by the owner. The renter is responsible for costs that are properly attributable to damage caused during their rental, subject to applicable law and the agreed rental terms."
+    )
+    additional_terms = models.TextField(
+        blank=True,
+        default="",
+        help_text="Optional additional terms or special guidelines"
+    )
+
+    # Rental Rules & Practical Guidelines (Public /rental-rules/)
+    rules_title = models.CharField(
+        max_length=200,
+        default="Rental Rules & Practical Guidelines",
+        help_text="Rules page title"
+    )
+    rules_subtitle = models.TextField(
+        blank=True,
+        default="Clear rules and operational guidelines for self-drive rentals.",
+        help_text="Introductory summary on rules page"
+    )
+    rule_driver_eligibility = models.TextField(
+        default="Must hold a valid, original Driving License with a minimum of 1 year of driving experience. Minimum age requirement is 21 years."
+    )
+    rule_fuel_policy = models.TextField(
+        default="Same-to-Same Fuel Level: Vehicles are delivered with a recorded fuel level and should be returned with the same level."
+    )
+    rule_security_deposit = models.TextField(
+        default="A refundable security deposit is settled offline at vehicle handover and returned after vehicle inspection at drop-off."
+    )
+    rule_speed_safety = models.TextField(
+        default="All vehicles are tracked for safety compliance. Adhere to highway and local statutory speed limits at all times."
+    )
+    rule_additional = models.TextField(
+        blank=True,
+        default="",
+        help_text="Optional extra practical rules (smoking fines, cleaning charges, interstate travel rules)"
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='updated_policies'
+    )
+
+    class Meta:
+        verbose_name = "Rental Policy"
+        verbose_name_plural = "Rental Policies"
+
+    def __str__(self):
+        return f"{self.title} (v{self.version})"
+
+    @classmethod
+    def get_active_policy(cls):
+        policy = cls.objects.first()
+        if not policy:
+            policy = cls.objects.create()
+        return policy

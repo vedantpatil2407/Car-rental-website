@@ -1,38 +1,64 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Rental Guidelines & Rules — {{ BUSINESS_NAME }}{% endblock %}
+{% block title %}{{ policy.rules_title|default:"Rental Guidelines & Rules" }} — {{ BUSINESS_NAME }}{% endblock %}
 
 {% block content %}
 <section style="padding: 48px 0 64px;">
   <div class="container" style="max-width: 860px;">
+    {% if user.is_authenticated and user.is_staff %}
+      <div style="margin-bottom: 20px; padding: 12px 18px; border-radius: var(--radius-md); background: rgba(0, 210, 255, 0.1); border: 1px solid rgba(0, 210, 255, 0.3); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <div style="font-size: 0.85rem; color: var(--color-primary-light);">
+          <strong>Owner Preview Mode:</strong> This is how customers view the active rental rules.
+        </div>
+        <a href="{% url 'admin_rental_policy' %}#rulesSection" class="btn btn-primary btn-sm">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+          <span>Edit Rules & Guidelines</span>
+        </a>
+      </div>
+    {% endif %}
+
     <div style="margin-bottom: 28px;">
-      <h1 style="font-size: 2.1rem; margin-bottom: 10px;">Rental Rules & Practical Guidelines</h1>
+      <h1 style="font-size: 2.1rem; margin-bottom: 10px;">{{ policy.rules_title|default:"Rental Rules & Practical Guidelines" }}</h1>
       <p style="color: var(--color-text-secondary); font-size: 1rem;">
-        Clear rules for self-drive rentals with {{ BUSINESS_NAME }}.
+        {{ policy.rules_subtitle|default:"Clear rules and operational guidelines for self-drive rentals with " }}{% if not policy.rules_subtitle %}{{ BUSINESS_NAME }}.{% endif %}
       </p>
     </div>
 
     <div class="card card-elevated" style="padding: 32px; line-height: 1.7; color: var(--color-text-secondary);">
       <h3 style="color: var(--color-text-primary); margin-bottom: 12px;">Driver Eligibility</h3>
-      <p style="margin-bottom: 16px;">
-        Must hold a valid, original Driving License with a minimum of 1 year of driving experience. Minimum age requirement is 21 years.
+      <p style="margin-bottom: 16px; white-space: pre-line;">
+        {{ policy.rule_driver_eligibility|default:"Must hold a valid, original Driving License with a minimum of 1 year of driving experience. Minimum age requirement is 21 years." }}
       </p>
 
       <h3 style="color: var(--color-text-primary); margin-top: 24px; margin-bottom: 12px;">Fuel Policy</h3>
-      <p style="margin-bottom: 16px;">
-        <strong>Same-to-Same Fuel Level:</strong> Vehicles are delivered with a recorded fuel level and should be returned with the same level.
+      <p style="margin-bottom: 16px; white-space: pre-line;">
+        {{ policy.rule_fuel_policy|default:"Same-to-Same Fuel Level: Vehicles are delivered with a recorded fuel level and should be returned with the same level." }}
       </p>
 
       <h3 style="color: var(--color-text-primary); margin-top: 24px; margin-bottom: 12px;">Security Deposit</h3>
-      <p style="margin-bottom: 16px;">
-        A refundable security deposit is settled offline at vehicle handover and returned after vehicle inspection at drop-off.
+      <p style="margin-bottom: 16px; white-space: pre-line;">
+        {{ policy.rule_security_deposit|default:"A refundable security deposit is settled offline at vehicle handover and returned after vehicle inspection at drop-off." }}
       </p>
 
       <h3 style="color: var(--color-text-primary); margin-top: 24px; margin-bottom: 12px;">Speed Limits & Safety</h3>
-      <p style="margin-bottom: 16px;">
-        All vehicles are tracked for safety compliance. Adhere to highway and local statutory speed limits at all times.
+      <p style="margin-bottom: 16px; white-space: pre-line;">
+        {{ policy.rule_speed_safety|default:"All vehicles are tracked for safety compliance. Adhere to highway and local statutory speed limits at all times." }}
       </p>
+
+      {% if policy.rule_additional %}
+        <div style="margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--color-border);">
+          <h3 style="color: var(--color-text-primary); margin-bottom: 12px;">Additional Operational Guidelines</h3>
+          <p style="margin-bottom: 16px; white-space: pre-line;">
+            {{ policy.rule_additional }}
+          </p>
+        </div>
+      {% endif %}
+    </div>
+
+    <div style="text-align: center; margin-top: 28px;">
+      <a href="{% url 'rental_policy' %}" class="btn btn-secondary btn-sm" style="margin-right: 10px;">View Vehicle Care & Damage Policy &rarr;</a>
+      <a href="{% url 'cars_list' %}" class="btn btn-primary btn-sm">Browse Verified Fleet &rarr;</a>
     </div>
   </div>
 </section>

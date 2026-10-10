@@ -30,4 +30,5 @@ urlpatterns = [
     path('admin-portal/cars/add/', views.admin_car_create_view, name='admin_car_add'),
     path('admin-portal/cars/<int:car_id>/edit/', views.admin_car_edit_view, name='admin_car_edit'),
     path('admin-portal/cars/<int:car_id>/delete/', views.admin_car_delete_view, name='admin_car_delete'),
+    path('admin-portal/policy/', views.admin_rental_policy_view, name='admin_rental_policy'),
 ]

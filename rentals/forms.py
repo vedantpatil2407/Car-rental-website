@@ -1,5 +1,5 @@
 from django import forms
-from .models import BookingRequest, Location, Car, CustomerProfile
+from .models import BookingRequest, Location, Car, CustomerProfile, RentalPolicy
 
 
 class BookingForm(forms.ModelForm):
@@ -179,6 +179,164 @@ class CarForm(forms.ModelForm):
             'description': forms.Textarea(attrs={'class': 'form-input', 'rows': 4, 'placeholder': 'Key features, trunk capacity, highway performance, cleanliness notes...'}),
             'is_featured': forms.CheckboxInput(attrs={'class': 'form-checkbox', 'id': 'isFeaturedCheckbox', 'style': 'width: 18px; height: 18px; cursor: pointer;'}),
             'is_active': forms.CheckboxInput(attrs={'class': 'form-checkbox', 'id': 'isActiveCheckbox', 'style': 'width: 18px; height: 18px; cursor: pointer;'}),
+        }
+
+
+class RentalPolicyForm(forms.ModelForm):
+    """Admin & Owner portal form for editing Vehicle Care & Damage Responsibility Policy."""
+    class Meta:
+        model = RentalPolicy
+        fields = [
+            'title', 'version', 'subtitle',
+            'section_1_title', 'section_1_text',
+            'section_2_title', 'section_2_text',
+            'section_3_title', 'section_3_text',
+            'section_4_title', 'section_4_text',
+            'section_5_title', 'section_5_text',
+            'additional_terms',
+            # Practical Rental Rules fields
+            'rules_title', 'rules_subtitle',
+            'rule_driver_eligibility', 'rule_fuel_policy',
+            'rule_security_deposit', 'rule_speed_safety',
+            'rule_additional',
+        ]
+        widgets = {
+            'title': forms.TextInput(attrs={
+                'class': 'form-input',
+                'placeholder': 'Policy Document Title',
+                'required': True,
+                'id': 'policyTitleInput'
+            }),
+            'version': forms.TextInput(attrs={
+                'class': 'form-input',
+                'placeholder': 'e.g. 1.0 or October 2026',
+                'required': True,
+                'id': 'policyVersionInput'
+            }),
+            'subtitle': forms.Textarea(attrs={
+                'class': 'form-input',
+                'rows': 2,
+                'placeholder': 'Brief introductory summary shown beneath the main heading...',
+                'id': 'policySubtitleInput'
+            }),
+            'section_1_title': forms.TextInput(attrs={
+                'class': 'form-input',
+                'placeholder': 'Section 1 Title (e.g. 1. Care & Custody of Vehicle)',
+                'required': True,
+                'id': 'section1TitleInput'
+            }),
+            'section_1_text': forms.Textarea(attrs={
+                'class': 'form-input',
+                'rows': 3,
+                'placeholder': 'Section 1 detailed policy guidelines...',
+                'required': True,
+                'id': 'section1TextInput'
+            }),
+            'section_2_title': forms.TextInput(attrs={
+                'class': 'form-input',
+                'placeholder': 'Section 2 Title (e.g. 2. Return Condition & Damage Responsibility)',
+                'required': True,
+                'id': 'section2TitleInput'
+            }),
+            'section_2_text': forms.Textarea(attrs={
+                'class': 'form-input',
+                'rows': 3,
+                'placeholder': 'Section 2 detailed policy guidelines...',
+                'required': True,
+                'id': 'section2TextInput'
+            }),
+            'section_3_title': forms.TextInput(attrs={
+                'class': 'form-input',
+                'placeholder': 'Section 3 Title (e.g. 3. Pre-Rental Condition Inspection)',
+                'required': True,
+                'id': 'section3TitleInput'
+            }),
+            'section_3_text': forms.Textarea(attrs={
+                'class': 'form-input',
+                'rows': 3,
+                'placeholder': 'Section 3 detailed policy guidelines...',
+                'required': True,
+                'id': 'section3TextInput'
+            }),
+            'section_4_title': forms.TextInput(attrs={
+                'class': 'form-input',
+                'placeholder': 'Section 4 Title (e.g. 4. Incident & Breakdown Reporting)',
+                'required': True,
+                'id': 'section4TitleInput'
+            }),
+            'section_4_text': forms.Textarea(attrs={
+                'class': 'form-input',
+                'rows': 3,
+                'placeholder': 'Section 4 detailed policy guidelines...',
+                'required': True,
+                'id': 'section4TextInput'
+            }),
+            'section_5_title': forms.TextInput(attrs={
+                'class': 'form-input',
+                'placeholder': 'Section 5 Title (e.g. 5. Post-Rental Assessment & Settlement)',
+                'required': True,
+                'id': 'section5TitleInput'
+            }),
+            'section_5_text': forms.Textarea(attrs={
+                'class': 'form-input',
+                'rows': 3,
+                'placeholder': 'Section 5 detailed policy guidelines...',
+                'required': True,
+                'id': 'section5TextInput'
+            }),
+            'additional_terms': forms.Textarea(attrs={
+                'class': 'form-input',
+                'rows': 4,
+                'placeholder': 'Optional extra terms, deposit refund timelines, toll/fuel rules, or special guidelines...',
+                'id': 'additionalTermsInput'
+            }),
+            # Practical Rules widgets
+            'rules_title': forms.TextInput(attrs={
+                'class': 'form-input',
+                'placeholder': 'Rules Page Title (e.g. Rental Rules & Practical Guidelines)',
+                'required': True,
+                'id': 'rulesTitleInput'
+            }),
+            'rules_subtitle': forms.Textarea(attrs={
+                'class': 'form-input',
+                'rows': 2,
+                'placeholder': 'Brief intro summary for practical rules page...',
+                'id': 'rulesSubtitleInput'
+            }),
+            'rule_driver_eligibility': forms.Textarea(attrs={
+                'class': 'form-input',
+                'rows': 3,
+                'placeholder': 'Driver license, minimum age, experience requirements...',
+                'required': True,
+                'id': 'ruleDriverEligibilityInput'
+            }),
+            'rule_fuel_policy': forms.Textarea(attrs={
+                'class': 'form-input',
+                'rows': 3,
+                'placeholder': 'Fuel policy (e.g. Same-to-Same level, fuel expenses)...',
+                'required': True,
+                'id': 'ruleFuelPolicyInput'
+            }),
+            'rule_security_deposit': forms.Textarea(attrs={
+                'class': 'form-input',
+                'rows': 3,
+                'placeholder': 'Deposit collection mode and refund timeline terms...',
+                'required': True,
+                'id': 'ruleSecurityDepositInput'
+            }),
+            'rule_speed_safety': forms.Textarea(attrs={
+                'class': 'form-input',
+                'rows': 3,
+                'placeholder': 'Speed limits, GPS monitoring, safety compliance...',
+                'required': True,
+                'id': 'ruleSpeedSafetyInput'
+            }),
+            'rule_additional': forms.Textarea(attrs={
+                'class': 'form-input',
+                'rows': 3,
+                'placeholder': 'Additional operational rules (cleaning, pets, interstate travel, smoking penalties)...',
+                'id': 'ruleAdditionalInput'
+            }),
         }
 
 
