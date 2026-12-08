@@ -69,7 +69,7 @@
       <div class="admin-mobile-card">
         <div class="admin-mobile-card-header">
           <div class="admin-mobile-car-img">
-            <img src="{{ car.image_url }}" alt="{{ car.brand }} {{ car.model }}" loading="lazy">
+            <img src="{{ car.display_image }}" alt="{{ car.brand }} {{ car.model }}" loading="lazy">
           </div>
           <div class="admin-mobile-car-meta">
             <h4 class="admin-mobile-car-title">{{ car.brand }} {{ car.model }}</h4>
@@ -168,7 +168,7 @@
         <tr>
           <td>
             <div style="width: 70px; height: 48px; border-radius: 6px; overflow: hidden; background: var(--color-bg-alt); border: 1px solid var(--color-border);">
-              <img src="{{ car.image_url }}" alt="{{ car.brand }} {{ car.model }}" style="width: 100%; height: 100%; object-fit: cover;">
+              <img src="{{ car.display_image }}" alt="{{ car.brand }} {{ car.model }}" style="width: 100%; height: 100%; object-fit: cover;">
             </div>
           </td>
           <td>
@@ -195,6 +195,7 @@
             </div>
             <div style="font-size: 0.725rem; color: var(--color-primary-light); margin-top: 3px;">
               📍 {% if car.locations.exists %}{{ car.locations.count }} Hub{{ car.locations.count|pluralize }}{% else %}All Hubs{% endif %}
+              &bull; 📷 {{ car.total_photo_count }} Photo{{ car.total_photo_count|pluralize }}
             </div>
           </td>
           <td>

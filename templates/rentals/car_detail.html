@@ -102,13 +102,46 @@
       <!-- Left Column: Vehicle Media, Specs, Overview & Reviews -->
       <div>
         <div class="card" style="padding: 0; overflow: hidden; margin-bottom: 24px; border: 1px solid rgba(0, 210, 255, 0.25);">
-          <div style="position: relative; width: 100%; height: 320px; background-color: var(--color-bg-alt);">
-            <img src="{{ car.image_url }}" alt="{{ car.brand }} {{ car.model }}" style="width: 100%; height: 100%; object-fit: cover;">
+          <div style="position: relative; width: 100%; height: 340px; background-color: var(--color-bg-alt);">
+            <img id="carGalleryMainImg" src="{{ car.display_image }}" alt="{{ car.brand }} {{ car.model }}" style="width: 100%; height: 100%; object-fit: cover; transition: opacity 0.2s ease;">
             {% if car.badge %}
               <span class="badge badge-cyan" style="position: absolute; top: 16px; left: 16px;">{{ car.badge }}</span>
             {% endif %}
             <span class="car-class-badge" style="position: absolute; top: 16px; right: 16px;">{{ car.vehicle_class }}</span>
+
+            {% if car.total_photo_count > 1 %}
+              <button type="button" id="galleryPrevBtn" aria-label="Previous photo" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; border-radius: 50%; background: rgba(9, 13, 22, 0.72); border: 1px solid rgba(255, 255, 255, 0.2); color: #F8FAFC; display: flex; align-items: center; justify-content: center; cursor: pointer; backdrop-filter: blur(6px);">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
+              </button>
+              <button type="button" id="galleryNextBtn" aria-label="Next photo" style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; border-radius: 50%; background: rgba(9, 13, 22, 0.72); border: 1px solid rgba(255, 255, 255, 0.2); color: #F8FAFC; display: flex; align-items: center; justify-content: center; cursor: pointer; backdrop-filter: blur(6px);">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              </button>
+
+              <div style="position: absolute; bottom: 12px; left: 14px; right: 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; pointer-events: none;">
+                <span id="carGalleryCaption" style="background: rgba(9, 13, 22, 0.75); backdrop-filter: blur(6px); color: #E2E8F0; font-size: 0.75rem; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.12);">
+                  {{ car.brand }} {{ car.model }} (Main)
+                </span>
+                <span id="carGalleryCounter" style="background: rgba(9, 13, 22, 0.78); backdrop-filter: blur(6px); color: var(--color-primary-light); font-size: 0.75rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(0, 210, 255, 0.3);">
+                  1 / {{ car.total_photo_count }}
+                </span>
+              </div>
+            {% endif %}
           </div>
+
+          {% if car.total_photo_count > 1 %}
+            <div id="carGalleryThumbs" style="display: flex; gap: 10px; padding: 12px 14px; background: var(--color-surface-elevated); border-top: 1px solid var(--color-border); overflow-x: auto;">
+              {% for photo in car.all_images %}
+                <button type="button"
+                        class="car-gallery-thumb {% if forloop.first %}active{% endif %}"
+                        data-index="{{ forloop.counter0 }}"
+                        data-url="{{ photo.url }}"
+                        data-caption="{{ photo.caption }}"
+                        style="flex: 0 0 auto; width: 78px; height: 54px; padding: 0; border-radius: var(--radius-sm); overflow: hidden; border: 2px solid {% if forloop.first %}var(--color-primary){% else %}rgba(255,255,255,0.12){% endif %}; background: var(--color-bg-alt); cursor: pointer; opacity: {% if forloop.first %}1{% else %}0.72{% endif %}; transition: all 0.2s ease;">
+                  <img src="{{ photo.url }}" alt="{{ photo.caption }}" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+                </button>
+              {% endfor %}
+            </div>
+          {% endif %}
         </div>
 
         <!-- Specifications Breakdown -->
@@ -616,6 +649,44 @@ document.addEventListener('DOMContentLoaded', function() {
         }
       }
     });
+  }
+
+  // Interactive Multi-Photo Vehicle Gallery
+  const galleryThumbs = Array.from(document.querySelectorAll('.car-gallery-thumb'));
+  const galleryMainImg = document.getElementById('carGalleryMainImg');
+  const galleryCaption = document.getElementById('carGalleryCaption');
+  const galleryCounter = document.getElementById('carGalleryCounter');
+  const prevBtn = document.getElementById('galleryPrevBtn');
+  const nextBtn = document.getElementById('galleryNextBtn');
+
+  if (galleryThumbs.length > 1 && galleryMainImg) {
+    let activeGalleryIdx = 0;
+
+    function setActivePhoto(idx) {
+      activeGalleryIdx = (idx + galleryThumbs.length) % galleryThumbs.length;
+      const target = galleryThumbs[activeGalleryIdx];
+      const url = target.getAttribute('data-url');
+      const caption = target.getAttribute('data-caption');
+
+      galleryMainImg.src = url;
+      if (galleryCaption && caption) galleryCaption.textContent = caption;
+      if (galleryCounter) galleryCounter.textContent = `${activeGalleryIdx + 1} / ${galleryThumbs.length}`;
+
+      galleryThumbs.forEach((btn, i) => {
+        const isActive = i === activeGalleryIdx;
+        btn.style.borderColor = isActive ? 'var(--color-primary)' : 'rgba(255,255,255,0.12)';
+        btn.style.opacity = isActive ? '1' : '0.72';
+      });
+    }
+
+    galleryThumbs.forEach(btn => {
+      btn.addEventListener('click', function() {
+        setActivePhoto(parseInt(this.getAttribute('data-index'), 10) || 0);
+      });
+    });
+
+    if (prevBtn) prevBtn.addEventListener('click', () => setActivePhoto(activeGalleryIdx - 1));
+    if (nextBtn) nextBtn.addEventListener('click', () => setActivePhoto(activeGalleryIdx + 1));
   }
 });
 </script>

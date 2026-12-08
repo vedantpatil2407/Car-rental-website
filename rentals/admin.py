@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.utils.html import format_html
 import urllib.parse
-from .models import Location, Car, BookingRequest, CarReview, RentalPolicy
+from .models import Location, Car, CarImage, BookingRequest, CarReview, RentalPolicy
 
 
 @admin.register(Location)
@@ -21,8 +21,16 @@ class LocationAdmin(admin.ModelAdmin):
     maps_button.short_description = "Map"
 
 
+class CarImageInline(admin.TabularInline):
+    model = CarImage
+    extra = 1
+    max_num = 5
+    fields = ('image', 'image_url', 'caption', 'display_order')
+
+
 @admin.register(Car)
 class CarAdmin(admin.ModelAdmin):
+    inlines = [CarImageInline]
     list_display = (
         'brand', 'model', 'vehicle_class', 'price_per_day', 
         'security_deposit', 'transmission', 'fuel_type', 'badge', 
@@ -33,7 +41,7 @@ class CarAdmin(admin.ModelAdmin):
     list_editable = ('price_per_day', 'is_featured', 'is_active')
     fieldsets = (
         ('Vehicle Identity', {
-            'fields': ('brand', 'model', 'vehicle_class', 'badge', 'image_url', 'description')
+            'fields': ('brand', 'model', 'vehicle_class', 'badge', 'image', 'image_url', 'image_public_id', 'description')
         }),
         ('Rates & Deposits', {
             'fields': ('price_per_day', 'security_deposit', 'included_km', 'extra_km_rate')

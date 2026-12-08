@@ -81,7 +81,9 @@ class Car(models.Model):
     included_km = models.PositiveIntegerField(default=250, help_text="Free KM per day")
     extra_km_rate = models.PositiveSmallIntegerField(default=12, help_text="Extra charge per KM beyond limit")
     badge = models.CharField(max_length=40, blank=True, default="", help_text="e.g. Popular, Economic, 7-Seater")
-    image_url = models.URLField(max_length=500, default="", help_text="Direct image URL")
+    image = models.ImageField(upload_to='cars/', blank=True, null=True, help_text="Uploaded vehicle photo (local/persistent storage)")
+    image_url = models.URLField(max_length=500, blank=True, default="", help_text="Direct or cloud image URL")
+    image_public_id = models.CharField(max_length=255, blank=True, default="", help_text="Cloud storage public identifier (e.g. Cloudinary public_id)")
     description = models.TextField(blank=True, default="")
     is_featured = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
@@ -104,6 +106,38 @@ class Car(models.Model):
     @property
     def display_title(self):
         return f"{self.brand} {self.model}"
+
+    @property
+    def display_image(self):
+        """Return the active image URL: uploaded file if present, else cloud/external URL, else fallback."""
+        if self.image:
+            try:
+                return self.image.url
+            except ValueError:
+                pass
+        if self.image_url:
+            return self.image_url
+        return "https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=800&auto=format&fit=crop&q=80"
+
+    @property
+    def all_images(self):
+        """Return ordered list of dicts [{'url': ..., 'caption': ..., 'is_primary': ...}] for cover + gallery photos."""
+        photos = [{'url': self.display_image, 'caption': f"{self.brand} {self.model} (Main)", 'is_primary': True}]
+        seen_urls = {self.display_image}
+        for img in self.gallery_images.all():
+            url = img.display_image
+            if url and url not in seen_urls:
+                photos.append({
+                    'url': url,
+                    'caption': img.caption or f"{self.brand} {self.model}",
+                    'is_primary': False,
+                })
+                seen_urls.add(url)
+        return photos
+
+    @property
+    def total_photo_count(self):
+        return len(self.all_images)
 
     @property
     def average_rating(self):
@@ -144,6 +178,36 @@ class Car(models.Model):
         if not self.is_available_at_location(location_id):
             return False
         return self.is_available_for_dates(pickup_date, return_date, exclude_booking_id=exclude_booking_id)
+
+
+class CarImage(models.Model):
+    """Additional gallery photos for a vehicle (up to 5 gallery photos per car)."""
+    MAX_GALLERY_PHOTOS = 5
+
+    car = models.ForeignKey(Car, on_delete=models.CASCADE, related_name='gallery_images')
+    image = models.ImageField(upload_to='cars/gallery/', blank=True, null=True, help_text="Uploaded gallery photo")
+    image_url = models.URLField(max_length=500, blank=True, default="", help_text="Cloud or external gallery photo URL")
+    image_public_id = models.CharField(max_length=255, blank=True, default="", help_text="Cloud storage public_id")
+    caption = models.CharField(max_length=120, blank=True, default="", help_text="e.g. Interior, Dashboard, Rear View")
+    display_order = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['display_order', 'id']
+        verbose_name = "Vehicle Gallery Photo"
+        verbose_name_plural = "Vehicle Gallery Photos"
+
+    def __str__(self):
+        return f"{self.car.brand} {self.car.model} — Photo #{self.id}"
+
+    @property
+    def display_image(self):
+        if self.image:
+            try:
+                return self.image.url
+            except ValueError:
+                pass
+        return self.image_url or ""
 
 
 def generate_booking_ref():

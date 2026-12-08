@@ -1,4 +1,5 @@
 from django.shortcuts import render, redirect, get_object_or_404
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
@@ -6,9 +7,9 @@ from django.db.models import Q
 from datetime import date, datetime, timedelta
 import urllib.parse
 
-from .models import Location, Car, BookingRequest, Booking, CarReview, RentalPolicy
+from .models import Location, Car, CarImage, BookingRequest, Booking, CarReview, RentalPolicy
 from .forms import BookingForm, BookingLookupForm, CarReviewForm, CarForm, RentalPolicyForm
-from .services import NotificationService
+from .services import NotificationService, CarImageStorageService
 
 
 
@@ -603,19 +604,31 @@ def admin_manage_cars_view(request):
 def admin_car_create_view(request):
     """Allow owner to add a new vehicle directly into the fleet from the custom portal."""
     if request.method == 'POST':
-        form = CarForm(request.POST)
+        form = CarForm(request.POST, request.FILES)
         if form.is_valid():
-            car = form.save()
-            status_visibility = "and is immediately live on the customer portal" if car.is_active else "(set as inactive/hidden)"
-            messages.success(
-                request,
-                f"🎉 {car.brand} {car.model} successfully added to the fleet {status_visibility}!"
-            )
-            return redirect('admin_manage_cars')
+            try:
+                car = form.save()
+                gallery_summary = CarImageStorageService.process_car_gallery_updates(
+                    car, request.POST, request.FILES
+                )
+                status_visibility = "and is immediately live on the customer portal" if car.is_active else "(set as inactive/hidden)"
+                messages.success(
+                    request,
+                    f"🎉 {car.brand} {car.model} successfully added to the fleet {status_visibility}!"
+                )
+                for warn in gallery_summary['warnings']:
+                    messages.warning(request, warn)
+                for err in gallery_summary['errors']:
+                    messages.error(request, f"Gallery upload issue: {err}")
+                if gallery_summary['errors']:
+                    return redirect('admin_car_edit', car_id=car.id)
+                return redirect('admin_manage_cars')
+            except Exception as exc:
+                form.add_error('image_file', f"Image upload failed: {exc}")
+                messages.error(request, f"Could not save vehicle image: {exc}")
         else:
             messages.error(request, "Please correct the errors in the form before saving.")
     else:
-        # Default placeholder sample image if empty
         form = CarForm(initial={
             'price_per_day': 3000,
             'security_deposit': 3000,
@@ -625,30 +638,56 @@ def admin_car_create_view(request):
             'is_active': True,
             'is_featured': False,
             'locations': Location.objects.filter(is_active=True),
-            'image_url': 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=800&auto=format&fit=crop&q=80',
         })
 
     return render(request, 'rentals/admin_car_form.html', {
         'form': form,
         'is_edit': False,
         'car': None,
+        'gallery_images': [],
+        'max_gallery_photos': CarImage.MAX_GALLERY_PHOTOS,
+        'cloudinary_enabled': getattr(settings, 'CLOUDINARY_ENABLED', False),
     })
 
 
 @login_required(login_url='owner_login')
 def admin_car_edit_view(request, car_id):
-    """Allow owner to edit vehicle specs, pricing, photos, and visibility directly from the portal."""
+    """Allow owner to edit vehicle specs, pricing, multi-photo gallery, and visibility directly from the portal."""
     car = get_object_or_404(Car, id=car_id)
 
     if request.method == 'POST':
-        form = CarForm(request.POST, instance=car)
+        form = CarForm(request.POST, request.FILES, instance=car)
         if form.is_valid():
-            car = form.save()
-            messages.success(
-                request,
-                f"✅ {car.brand} {car.model} updated successfully! Changes are instantly reflected on customer search and booking pages."
-            )
-            return redirect('admin_manage_cars')
+            try:
+                car = form.save()
+                gallery_summary = CarImageStorageService.process_car_gallery_updates(
+                    car, request.POST, request.FILES
+                )
+                for warn in gallery_summary['warnings']:
+                    messages.warning(request, warn)
+                for err in gallery_summary['errors']:
+                    messages.error(request, f"Gallery upload issue: {err}")
+
+                if gallery_summary['errors']:
+                    messages.info(request, f"✅ Core details for {car.brand} {car.model} were saved. Please review the gallery upload error above.")
+                    form = CarForm(instance=car)
+                else:
+                    photo_notes = []
+                    if gallery_summary['added']:
+                        photo_notes.append(f"{gallery_summary['added']} photo(s) added")
+                    if gallery_summary['replaced']:
+                        photo_notes.append(f"{gallery_summary['replaced']} photo(s) replaced")
+                    if gallery_summary['deleted']:
+                        photo_notes.append(f"{gallery_summary['deleted']} photo(s) removed")
+                    extra_info = f" ({', '.join(photo_notes)})" if photo_notes else ""
+                    messages.success(
+                        request,
+                        f"✅ {car.brand} {car.model} updated successfully{extra_info}! Changes are instantly reflected on customer search and booking pages."
+                    )
+                    return redirect('admin_manage_cars')
+            except Exception as exc:
+                form.add_error('image_file', f"Image upload failed: {exc}")
+                messages.error(request, f"Could not update vehicle image: {exc}")
         else:
             messages.error(request, "Please fix the validation errors below.")
     else:
@@ -658,6 +697,9 @@ def admin_car_edit_view(request, car_id):
         'form': form,
         'is_edit': True,
         'car': car,
+        'gallery_images': car.gallery_images.all(),
+        'max_gallery_photos': CarImage.MAX_GALLERY_PHOTOS,
+        'cloudinary_enabled': getattr(settings, 'CLOUDINARY_ENABLED', False),
     })
 
 
@@ -678,6 +720,12 @@ def admin_car_delete_view(request, car_id):
                 f"⚠️ {car_name} has {active_bookings_count} active/pending booking(s). It has been deactivated and hidden from customers instead of permanently deleted to preserve rental vouchers."
             )
         else:
+            for g_img in list(car.gallery_images.all()):
+                CarImageStorageService.delete_gallery_image(g_img)
+            if car.image:
+                CarImageStorageService.delete_local_image(car.image)
+            if car.image_public_id:
+                CarImageStorageService.delete_from_cloudinary(car.image_public_id)
             car.delete()
             messages.success(request, f"🗑️ {car_name} was removed from the fleet.")
     return redirect('admin_manage_cars')

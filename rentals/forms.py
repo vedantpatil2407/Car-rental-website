@@ -1,5 +1,6 @@
 from django import forms
 from .models import BookingRequest, Location, Car, CustomerProfile, RentalPolicy
+from .services import CarImageStorageService
 
 
 class BookingForm(forms.ModelForm):
@@ -153,7 +154,27 @@ class CarReviewForm(forms.Form):
 
 
 class CarForm(forms.ModelForm):
-    """Admin & Owner portal form for creating and updating vehicles in the fleet."""
+    """Admin & Owner portal form for creating and updating vehicles in the fleet with direct file upload."""
+    image_file = forms.FileField(
+        required=False,
+        label="Upload Vehicle Photo",
+        help_text="Upload JPG, PNG, or WEBP image (max 5 MB).",
+        widget=forms.FileInput(attrs={
+            'class': 'form-input',
+            'id': 'carImageFileInput',
+            'accept': 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp',
+        })
+    )
+    remove_uploaded_image = forms.BooleanField(
+        required=False,
+        label="Remove current uploaded photo",
+        widget=forms.CheckboxInput(attrs={
+            'class': 'form-checkbox',
+            'id': 'removeUploadedImageCheckbox',
+            'style': 'width: 16px; height: 16px; cursor: pointer;',
+        })
+    )
+
     class Meta:
         model = Car
         fields = [
@@ -176,11 +197,54 @@ class CarForm(forms.ModelForm):
             'transmission': forms.Select(attrs={'class': 'form-select'}),
             'ac_status': forms.TextInput(attrs={'class': 'form-input', 'placeholder': 'e.g. Cold Climate Control A/C'}),
             'locations': forms.CheckboxSelectMultiple(),
-            'image_url': forms.URLInput(attrs={'class': 'form-input', 'placeholder': 'https://images.unsplash.com/... or vehicle photo link', 'id': 'carImageUrlInput'}),
+            'image_url': forms.URLInput(attrs={'class': 'form-input', 'placeholder': 'Optional: https://... external image URL', 'id': 'carImageUrlInput'}),
             'description': forms.Textarea(attrs={'class': 'form-input', 'rows': 4, 'placeholder': 'Key features, trunk capacity, highway performance, cleanliness notes...'}),
             'is_featured': forms.CheckboxInput(attrs={'class': 'form-checkbox', 'id': 'isFeaturedCheckbox', 'style': 'width: 18px; height: 18px; cursor: pointer;'}),
             'is_active': forms.CheckboxInput(attrs={'class': 'form-checkbox', 'id': 'isActiveCheckbox', 'style': 'width: 18px; height: 18px; cursor: pointer;'}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['image_url'].required = False
+        self._original_image_url = self.instance.image_url if self.instance and self.instance.pk else ''
+
+    def clean_image_file(self):
+        uploaded_file = self.cleaned_data.get('image_file')
+        if uploaded_file:
+            CarImageStorageService.validate_uploaded_image(uploaded_file)
+        return uploaded_file
+
+    def clean(self):
+        cleaned_data = super().clean()
+        uploaded_file = cleaned_data.get('image_file')
+        image_url = (cleaned_data.get('image_url') or '').strip()
+        remove_existing = cleaned_data.get('remove_uploaded_image', False)
+        has_existing_upload = bool(self.instance and self.instance.pk and self.instance.image and not remove_existing)
+
+        if not uploaded_file and not image_url and not has_existing_upload:
+            raise forms.ValidationError(
+                "Please upload a vehicle photo or provide a valid direct image URL."
+            )
+        return cleaned_data
+
+    def save(self, commit=True):
+        instance = super().save(commit=False)
+        uploaded_file = self.cleaned_data.get('image_file')
+        provided_url = (self.cleaned_data.get('image_url') or '').strip()
+        remove_existing = self.cleaned_data.get('remove_uploaded_image', False)
+
+        CarImageStorageService.apply_car_image(
+            instance,
+            uploaded_file=uploaded_file,
+            provided_url=provided_url,
+            original_image_url=self._original_image_url,
+            remove_uploaded_image=remove_existing,
+        )
+
+        if commit:
+            instance.save()
+            self.save_m2m()
+        return instance
 
 
 class RentalPolicyForm(forms.ModelForm):

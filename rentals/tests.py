@@ -1,4 +1,10 @@
-from django.test import TestCase, Client
+import io
+import os
+import tempfile
+from unittest.mock import patch, MagicMock
+from PIL import Image
+from django.test import TestCase, Client, override_settings
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.contrib.auth.models import User
 from datetime import date, timedelta
@@ -511,6 +517,344 @@ class OwnerRentalPolicyTests(TestCase):
         self.assertContains(pub_resp, '2.5 Beta')
         self.assertContains(pub_resp, 'Drive responsibly and avoid beach sands and salt water immersion.')
         self.assertContains(pub_resp, 'Strictly no off-road racing or unauthorized drivers permitted.')
+
+
+def _make_test_image_bytes(fmt="PNG", color=(0, 210, 255), size=(120, 80)):
+    buf = io.BytesIO()
+    img = Image.new("RGB", size, color=color)
+    img.save(buf, format=fmt)
+    buf.seek(0)
+    return buf.getvalue()
+
+
+class CarImageUploadTests(TestCase):
+    def setUp(self):
+        self.tmp_media = tempfile.TemporaryDirectory()
+        self.override = override_settings(MEDIA_ROOT=self.tmp_media.name, CLOUDINARY_ENABLED=False)
+        self.override.enable()
+
+        self.client = Client()
+        self.owner = User.objects.create_superuser('imgowner', 'imgowner@example.com', 'ownerpass123')
+        self.client.force_login(self.owner)
+        self.existing_car = Car.objects.create(
+            brand="Maruti Suzuki",
+            model="Swift ZXi",
+            vehicle_class="Hatchback",
+            price_per_day=1600,
+            security_deposit=3000,
+            image_url="https://images.unsplash.com/photo-1590362891991-f776e747a588",
+            is_active=True,
+            is_featured=True,
+        )
+
+    def tearDown(self):
+        self.override.disable()
+        self.tmp_media.cleanup()
+
+    def test_create_car_with_uploaded_image_only(self):
+        """Owner can upload an image file directly without providing an external URL."""
+        img_file = SimpleUploadedFile(
+            "thar.png",
+            _make_test_image_bytes("PNG"),
+            content_type="image/png",
+        )
+        resp = self.client.post(reverse('admin_car_add'), {
+            'brand': 'Mahindra',
+            'model': 'Thar Roxx',
+            'vehicle_class': 'SUV',
+            'price_per_day': 4200,
+            'security_deposit': 5000,
+            'included_km': 250,
+            'extra_km_rate': 15,
+            'seats': 5,
+            'fuel_type': 'Diesel',
+            'transmission': 'Automatic',
+            'ac_status': 'Cold A/C',
+            'image_file': img_file,
+            'image_url': '',
+            'description': 'Uploaded photo test',
+            'is_active': True,
+            'is_featured': True,
+        })
+        self.assertEqual(resp.status_code, 302)
+        new_car = Car.objects.get(model='Thar Roxx')
+        self.assertTrue(bool(new_car.image))
+        self.assertEqual(new_car.image_url, '')
+        self.assertTrue(os.path.exists(new_car.image.path))
+        self.assertIn('/media/cars/', new_car.display_image)
+
+        # Verify uploaded image is rendered on customer-facing fleet & detail pages
+        anon = Client()
+        fleet_resp = anon.get(reverse('cars_list'))
+        self.assertContains(fleet_resp, new_car.display_image)
+        detail_resp = anon.get(reverse('car_detail', args=[new_car.id]))
+        self.assertContains(detail_resp, new_car.display_image)
+
+    def test_replace_existing_car_image_and_preserve_unchanged_cars(self):
+        """Replacing a car's image updates customer pages and cleans up old local files."""
+        first_file = SimpleUploadedFile("first.jpg", _make_test_image_bytes("JPEG", color=(255, 0, 0)), content_type="image/jpeg")
+        resp1 = self.client.post(reverse('admin_car_edit', args=[self.existing_car.id]), {
+            'brand': self.existing_car.brand,
+            'model': self.existing_car.model,
+            'vehicle_class': self.existing_car.vehicle_class,
+            'price_per_day': 1600,
+            'security_deposit': 3000,
+            'included_km': 250,
+            'extra_km_rate': 12,
+            'seats': 5,
+            'fuel_type': 'Petrol',
+            'transmission': 'Manual',
+            'ac_status': 'Cold A/C',
+            'image_file': first_file,
+            'image_url': self.existing_car.image_url,
+            'is_active': True,
+            'is_featured': True,
+        })
+        self.assertEqual(resp1.status_code, 302)
+        self.existing_car.refresh_from_db()
+        first_path = self.existing_car.image.path
+        first_url = self.existing_car.display_image
+        self.assertTrue(os.path.exists(first_path))
+
+        # Replace with second image
+        second_file = SimpleUploadedFile("second.webp", _make_test_image_bytes("WEBP", color=(0, 255, 0)), content_type="image/webp")
+        resp2 = self.client.post(reverse('admin_car_edit', args=[self.existing_car.id]), {
+            'brand': self.existing_car.brand,
+            'model': self.existing_car.model,
+            'vehicle_class': self.existing_car.vehicle_class,
+            'price_per_day': 1700,
+            'security_deposit': 3000,
+            'included_km': 250,
+            'extra_km_rate': 12,
+            'seats': 5,
+            'fuel_type': 'Petrol',
+            'transmission': 'Manual',
+            'ac_status': 'Cold A/C',
+            'image_file': second_file,
+            'is_active': True,
+            'is_featured': True,
+        })
+        self.assertEqual(resp2.status_code, 302)
+        self.existing_car.refresh_from_db()
+        second_path = self.existing_car.image.path
+        self.assertNotEqual(first_url, self.existing_car.display_image)
+        self.assertFalse(os.path.exists(first_path))
+        self.assertTrue(os.path.exists(second_path))
+
+        # Verify customer page shows the replacement image
+        detail_resp = Client().get(reverse('car_detail', args=[self.existing_car.id]))
+        self.assertContains(detail_resp, self.existing_car.display_image)
+        self.assertNotContains(detail_resp, first_url)
+
+    def test_existing_car_image_preserved_on_non_image_edit(self):
+        """Editing price/specs without uploading a file keeps the existing image intact."""
+        original_url = self.existing_car.image_url
+        resp = self.client.post(reverse('admin_car_edit', args=[self.existing_car.id]), {
+            'brand': self.existing_car.brand,
+            'model': self.existing_car.model,
+            'vehicle_class': self.existing_car.vehicle_class,
+            'price_per_day': 1850,
+            'security_deposit': 3000,
+            'included_km': 250,
+            'extra_km_rate': 12,
+            'seats': 5,
+            'fuel_type': 'Petrol',
+            'transmission': 'Manual',
+            'ac_status': 'Cold A/C',
+            'image_url': original_url,
+            'is_active': True,
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.existing_car.refresh_from_db()
+        self.assertEqual(self.existing_car.price_per_day, 1850)
+        self.assertEqual(self.existing_car.display_image, original_url)
+
+    def test_reject_invalid_and_oversized_image_uploads(self):
+        """Disguised text files, unsupported extensions, and missing image sources are rejected."""
+        fake_jpg = SimpleUploadedFile("fake.jpg", b"not actually an image", content_type="image/jpeg")
+        resp = self.client.post(reverse('admin_car_add'), {
+            'brand': 'Test',
+            'model': 'FakeImg',
+            'vehicle_class': 'SUV',
+            'price_per_day': 2000,
+            'security_deposit': 3000,
+            'included_km': 250,
+            'extra_km_rate': 12,
+            'seats': 5,
+            'fuel_type': 'Petrol',
+            'transmission': 'Manual',
+            'ac_status': 'Cold A/C',
+            'image_file': fake_jpg,
+        })
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(Car.objects.filter(model='FakeImg').exists())
+
+        # Missing both file and URL
+        resp_empty = self.client.post(reverse('admin_car_add'), {
+            'brand': 'Test',
+            'model': 'NoImg',
+            'vehicle_class': 'SUV',
+            'price_per_day': 2000,
+            'security_deposit': 3000,
+            'included_km': 250,
+            'extra_km_rate': 12,
+            'seats': 5,
+            'fuel_type': 'Petrol',
+            'transmission': 'Manual',
+            'ac_status': 'Cold A/C',
+        })
+        self.assertEqual(resp_empty.status_code, 200)
+        self.assertFalse(Car.objects.filter(model='NoImg').exists())
+
+    @override_settings(
+        CLOUDINARY_ENABLED=True,
+        CLOUDINARY_CLOUD_NAME='demo-cloud',
+        CLOUDINARY_API_KEY='demo-key',
+        CLOUDINARY_API_SECRET='demo-secret',
+    )
+    @patch('rentals.services.requests.post')
+    def test_cloudinary_upload_and_replacement(self, mock_post):
+        """When Cloudinary is configured, uploads save secure_url & public_id and clean up replaced assets."""
+        mock_upload_1 = MagicMock(status_code=200)
+        mock_upload_1.json.return_value = {
+            'secure_url': 'https://res.cloudinary.com/demo-cloud/image/upload/v1/cars/creta1.jpg',
+            'public_id': 'keys_to_your_freedom/cars/creta1',
+        }
+        mock_destroy = MagicMock(status_code=200)
+        mock_upload_2 = MagicMock(status_code=200)
+        mock_upload_2.json.return_value = {
+            'secure_url': 'https://res.cloudinary.com/demo-cloud/image/upload/v2/cars/creta2.jpg',
+            'public_id': 'keys_to_your_freedom/cars/creta2',
+        }
+        mock_post.side_effect = [mock_upload_1, mock_upload_2, mock_destroy]
+
+        img1 = SimpleUploadedFile("creta1.jpg", _make_test_image_bytes("JPEG"), content_type="image/jpeg")
+        resp1 = self.client.post(reverse('admin_car_add'), {
+            'brand': 'Hyundai',
+            'model': 'Creta Cloud',
+            'vehicle_class': 'SUV',
+            'price_per_day': 3200,
+            'security_deposit': 3000,
+            'included_km': 250,
+            'extra_km_rate': 12,
+            'seats': 5,
+            'fuel_type': 'Petrol',
+            'transmission': 'Manual',
+            'ac_status': 'Cold A/C',
+            'image_file': img1,
+            'is_active': True,
+        })
+        self.assertEqual(resp1.status_code, 302)
+        cloud_car = Car.objects.get(model='Creta Cloud')
+        self.assertEqual(cloud_car.display_image, 'https://res.cloudinary.com/demo-cloud/image/upload/v1/cars/creta1.jpg')
+        self.assertEqual(cloud_car.image_public_id, 'keys_to_your_freedom/cars/creta1')
+        self.assertFalse(bool(cloud_car.image))
+
+        # Replace with second Cloudinary upload
+        img2 = SimpleUploadedFile("creta2.jpg", _make_test_image_bytes("JPEG"), content_type="image/jpeg")
+        resp2 = self.client.post(reverse('admin_car_edit', args=[cloud_car.id]), {
+            'brand': 'Hyundai',
+            'model': 'Creta Cloud',
+            'vehicle_class': 'SUV',
+            'price_per_day': 3300,
+            'security_deposit': 3000,
+            'included_km': 250,
+            'extra_km_rate': 12,
+            'seats': 5,
+            'fuel_type': 'Petrol',
+            'transmission': 'Manual',
+            'ac_status': 'Cold A/C',
+            'image_file': img2,
+            'is_active': True,
+        })
+        self.assertEqual(resp2.status_code, 302)
+        cloud_car.refresh_from_db()
+        self.assertEqual(cloud_car.display_image, 'https://res.cloudinary.com/demo-cloud/image/upload/v2/cars/creta2.jpg')
+        self.assertEqual(cloud_car.image_public_id, 'keys_to_your_freedom/cars/creta2')
+        self.assertEqual(mock_post.call_count, 3)
+        self.assertIn('/image/destroy', mock_post.call_args_list[2].args[0])
+
+    def test_edit_car_add_replace_and_delete_5_gallery_photos(self):
+        """Owner can upload up to 5 gallery photos in edit view, replace/caption them, and delete them."""
+        gallery_files = [
+            SimpleUploadedFile(f"angle_{i}.png", _make_test_image_bytes("PNG", color=(i * 40, 120, 200)), content_type="image/png")
+            for i in range(1, 6)
+        ]
+        resp = self.client.post(reverse('admin_car_edit', args=[self.existing_car.id]), {
+            'brand': self.existing_car.brand,
+            'model': self.existing_car.model,
+            'vehicle_class': self.existing_car.vehicle_class,
+            'price_per_day': 1600,
+            'security_deposit': 3000,
+            'included_km': 250,
+            'extra_km_rate': 12,
+            'seats': 5,
+            'fuel_type': 'Petrol',
+            'transmission': 'Manual',
+            'ac_status': 'Cold A/C',
+            'image_url': self.existing_car.image_url,
+            'gallery_images': gallery_files,
+            'new_gallery_captions': ['Front', 'Side', 'Rear', 'Dashboard', 'Boot'],
+            'is_active': True,
+            'is_featured': True,
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.existing_car.refresh_from_db()
+        gallery = list(self.existing_car.gallery_images.all())
+        self.assertEqual(len(gallery), 5)
+        self.assertEqual([g.caption for g in gallery], ['Front', 'Side', 'Rear', 'Dashboard', 'Boot'])
+        self.assertEqual(self.existing_car.total_photo_count, 6)
+
+        # Customer detail page renders gallery counter, thumbnails, and all 5 gallery URLs
+        anon = Client()
+        detail_resp = anon.get(reverse('car_detail', args=[self.existing_car.id]))
+        self.assertContains(detail_resp, "1 / 6")
+        for g in gallery:
+            self.assertContains(detail_resp, g.display_image)
+
+        # Fleet card shows 6 Photos badge
+        cars_resp = anon.get(reverse('cars_list'))
+        self.assertContains(cars_resp, "6 Photos")
+
+        # Replace first gallery photo, update its caption, and delete the 5th gallery photo
+        first_slot = gallery[0]
+        fifth_slot = gallery[4]
+        old_first_path = first_slot.image.path
+        old_fifth_path = fifth_slot.image.path
+        replacement_file = SimpleUploadedFile("interior_new.jpg", _make_test_image_bytes("JPEG", color=(10, 200, 50)), content_type="image/jpeg")
+
+        resp2 = self.client.post(reverse('admin_car_edit', args=[self.existing_car.id]), {
+            'brand': self.existing_car.brand,
+            'model': self.existing_car.model,
+            'vehicle_class': self.existing_car.vehicle_class,
+            'price_per_day': 1600,
+            'security_deposit': 3000,
+            'included_km': 250,
+            'extra_km_rate': 12,
+            'seats': 5,
+            'fuel_type': 'Petrol',
+            'transmission': 'Manual',
+            'ac_status': 'Cold A/C',
+            'image_url': self.existing_car.image_url,
+            f'gallery_caption_{first_slot.id}': 'Leather Interior View',
+            f'replace_gallery_file_{first_slot.id}': replacement_file,
+            'delete_gallery_ids': [str(fifth_slot.id)],
+            'is_active': True,
+            'is_featured': True,
+        })
+        self.assertEqual(resp2.status_code, 302)
+        first_slot.refresh_from_db()
+        self.assertEqual(first_slot.caption, 'Leather Interior View')
+        self.assertFalse(os.path.exists(old_first_path))
+        self.assertTrue(os.path.exists(first_slot.image.path))
+        self.assertFalse(os.path.exists(old_fifth_path))
+        self.assertEqual(self.existing_car.gallery_images.count(), 4)
+        self.assertEqual(self.existing_car.total_photo_count, 5)
+
+        detail_resp2 = anon.get(reverse('car_detail', args=[self.existing_car.id]))
+        self.assertContains(detail_resp2, "1 / 5")
+        self.assertContains(detail_resp2, "Leather Interior View")
+        self.assertContains(detail_resp2, first_slot.display_image)
 
 
 
