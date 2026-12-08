@@ -3,6 +3,91 @@
 
 {% block title %}{{ car.brand }} {{ car.model }} — Reviews, Rates & Booking &bull; {{ BUSINESS_NAME }}{% endblock %}
 
+{% block extra_css %}
+<style>
+  /* Smooth Scrollable Container for Customer Reviews */
+  .reviews-scroll-container {
+    max-height: 540px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
+    padding: 6px 8px 12px 2px;
+    border-radius: var(--radius-lg);
+    scrollbar-width: thin;
+    scrollbar-color: rgba(0, 210, 255, 0.45) rgba(255, 255, 255, 0.04);
+    transition: max-height 0.35s ease;
+  }
+
+  .reviews-scroll-container::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .reviews-scroll-container::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: 999px;
+  }
+
+  .reviews-scroll-container::-webkit-scrollbar-thumb {
+    background: rgba(0, 210, 255, 0.4);
+    border-radius: 999px;
+  }
+
+  .reviews-scroll-container::-webkit-scrollbar-thumb:hover {
+    background: var(--color-primary-light);
+  }
+
+  /* Review card hover effect */
+  .review-card-item {
+    transition: transform var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
+  }
+
+  .review-card-item:hover {
+    transform: translateY(-2px);
+    border-color: rgba(0, 210, 255, 0.5) !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+
+  /* Fade-in animation for newly revealed reviews */
+  @keyframes reviewRevealAnim {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .review-item-revealed {
+    animation: reviewRevealAnim 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  /* Active Bottom Action Button Styling */
+  #viewAllReviewsBtn {
+    transition: all 0.25s ease;
+  }
+
+  #viewAllReviewsBtn:hover {
+    border-color: var(--color-primary-light) !important;
+    box-shadow: 0 0 18px rgba(0, 210, 255, 0.28);
+    transform: translateY(-2px);
+  }
+
+  #viewAllReviewsBtn:active {
+    transform: translateY(1px);
+  }
+
+  #viewAllReviewsBtn.btn-active-state {
+    background: rgba(0, 210, 255, 0.15) !important;
+    border-color: var(--color-primary-light) !important;
+    color: #FFFFFF !important;
+    box-shadow: 0 0 20px rgba(0, 210, 255, 0.3);
+  }
+</style>
+{% endblock %}
+
 {% block content %}
 <section style="padding: 40px 0 60px;">
   <div class="container">
@@ -34,13 +119,41 @@
               <div style="font-size: 0.75rem; color: var(--color-text-muted);">Seating Capacity</div>
               <div style="font-weight: 700; color: var(--color-text-primary);">{{ car.seats }} Passengers</div>
             </div>
-            <div style="background-color: var(--color-bg-alt); padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--color-border);">
-              <div style="font-size: 0.75rem; color: var(--color-text-muted);">Transmission</div>
-              <div style="font-weight: 700; color: var(--color-text-primary);">{{ car.transmission }}</div>
+            <div style="background-color: var(--color-bg-alt); padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--color-border); display: flex; align-items: center; gap: 12px;">
+              <div style="width: 36px; height: 36px; border-radius: var(--radius-sm); background: rgba(0,210,255,0.08); border: 1px solid rgba(0,210,255,0.2); display: flex; align-items: center; justify-content: center; color: var(--color-primary-light); flex-shrink: 0;">
+                {% if 'auto' in car.transmission|lower %}
+                  <!-- Automatic Transmission ('A' Gear Selector) -->
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7l-4 10h8L12 7zM9.5 13.5h5"></path></svg>
+                {% else %}
+                  <!-- Manual Transmission (H-Pattern Stick Shift) -->
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="1.8"></circle><circle cx="12" cy="5" r="1.8"></circle><circle cx="18" cy="5" r="1.8"></circle><circle cx="6" cy="19" r="1.8"></circle><circle cx="12" cy="19" r="1.8"></circle><circle cx="18" cy="19" r="1.8"></circle><path d="M6 7v10M12 7v10M18 7v10M6 12h12"></path></svg>
+                {% endif %}
+              </div>
+              <div>
+                <div style="font-size: 0.75rem; color: var(--color-text-muted);">Transmission</div>
+                <div style="font-weight: 700; color: var(--color-text-primary);">{{ car.transmission }}</div>
+              </div>
             </div>
-            <div style="background-color: var(--color-bg-alt); padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--color-border);">
-              <div style="font-size: 0.75rem; color: var(--color-text-muted);">Fuel Type</div>
-              <div style="font-weight: 700; color: var(--color-text-primary);">{{ car.fuel_type }}</div>
+            <div style="background-color: var(--color-bg-alt); padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--color-border); display: flex; align-items: center; gap: 12px;">
+              <div style="width: 36px; height: 36px; border-radius: var(--radius-sm); background: rgba(0,210,255,0.08); border: 1px solid rgba(0,210,255,0.2); display: flex; align-items: center; justify-content: center; color: var(--color-primary-light); flex-shrink: 0;">
+                {% if car.fuel_type == 'EV' %}
+                  <!-- Electric Vehicle Icon (EV Plug / Charge) -->
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                {% elif car.fuel_type == 'Diesel' %}
+                  <!-- Diesel Fuel Dispenser with 'D' Identifier -->
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 22h12M4 4h10a1 1 0 0 1 1 1v17H3V5a1 1 0 0 1 1-1zM15 8h2a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0V9.83a2 2 0 0 0-.59-1.42L19.5 6.5"></path><path d="M7 8h2a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2H7V8z"></path></svg>
+                {% elif car.fuel_type == 'CNG' %}
+                  <!-- CNG / Natural Gas Icon -->
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg>
+                {% else %}
+                  <!-- Petrol / Gasoline Dispenser -->
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 22h12M4 4h10a1 1 0 0 1 1 1v17H3V5a1 1 0 0 1 1-1zM4 9h10M15 8h2a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0V9.83a2 2 0 0 0-.59-1.42L19.5 6.5"></path></svg>
+                {% endif %}
+              </div>
+              <div>
+                <div style="font-size: 0.75rem; color: var(--color-text-muted);">Fuel Type</div>
+                <div style="font-weight: 700; color: var(--color-text-primary);">{{ car.fuel_type }}</div>
+              </div>
             </div>
             <div style="background-color: var(--color-bg-alt); padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--color-border);">
               <div style="font-size: 0.75rem; color: var(--color-text-muted);">Air Conditioning</div>
@@ -78,8 +191,7 @@
               </div>
             </div>
             <div style="text-align: right;">
-              <span style="font-family: var(--font-heading); font-size: 1.8rem; font-weight: 800; color: var(--color-primary-light);">₹{{ car.price_per_day }}</span>
-              <span style="font-size: 0.85rem; color: var(--color-text-secondary);">/ day</span>
+              <span style="font-family: var(--font-heading); font-size: 1.8rem; font-weight: 800; color: var(--color-primary-light);">₹{{ car.price_per_day }}</span><span style="font-size: 0.85rem; font-weight: 600; color: var(--color-text-secondary); margin-left: 2px;">/per day</span>
             </div>
           </div>
 
@@ -94,7 +206,7 @@
               <span>Reserve as Guest (Zero Prepayment) &rarr;</span>
             </a>
 
-            <a href="https://wa.me/{{ BUSINESS_WHATSAPP }}?text=Hi%20{{ BUSINESS_NAME }}%2C%20I%20am%20interested%20in%20booking%20the%20{{ car.brand }}%20{{ car.model }}%20(₹{{ car.price_per_day }}/day).%20Is%20it%20available%3F" target="_blank" rel="noopener" class="btn btn-whatsapp btn-block">
+            <a href="https://wa.me/{{ BUSINESS_WHATSAPP }}?text=Hi%20{{ BUSINESS_NAME }}%2C%20I%20am%20interested%20in%20booking%20the%20{{ car.brand }}%20{{ car.model }}%20(₹{{ car.price_per_day }}/per day).%20Is%20it%20available%3F" target="_blank" rel="noopener" class="btn btn-whatsapp btn-block">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.771-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.312.045-.634.072-1.895-.447-1.611-.664-2.64-2.316-2.721-2.424-.08-.108-.654-.87-.654-1.656 0-.786.413-1.172.56-1.332.146-.16.32-.2.427-.2.106 0 .213.002.307.006.098.005.23-.037.36.276.133.32.453 1.107.494 1.188.04.08.067.174.013.281-.053.107-.08.174-.16.267-.08.093-.17.207-.243.277-.08.08-.163.167-.07.327.094.16.417.688.895 1.114.614.548 1.133.718 1.293.799.16.08.254.067.347-.04.094-.107.4-.467.507-.627.107-.16.214-.134.36-.08.147.054.934.441 1.094.521.16.08.267.12.307.187.04.067.04.387-.104.792z"/></svg>
               <span>Ask Owner on WhatsApp</span>
             </a>
@@ -254,59 +366,76 @@
         </form>
       </div>
 
-      <!-- Reviews Horizontal Grid (Responsive Multi-Column Full-Width Cards) -->
+      <!-- Smooth Scrollable Container for Customer Reviews -->
       {% if reviews %}
-        <div class="reviews-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 24px; width: 100%;">
-          {% for review in reviews %}
-            <div class="glass-card" style="padding: 22px 24px; border-radius: var(--radius-lg); border-left: 4px solid {% if review.is_verified_renter %}var(--color-success){% else %}var(--color-primary-light){% endif %}; display: flex; flex-direction: column; justify-content: space-between; height: 100%; transition: transform var(--transition-fast), border-color var(--transition-fast);">
-              <div>
-                <!-- Top Reviewer Row -->
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; gap: 12px;">
-                  <div style="display: flex; align-items: center; gap: 10px;">
-                    <!-- Avatar circle -->
-                    <div style="width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, rgba(0,210,255,0.2), rgba(0,210,255,0.05)); border: 1px solid rgba(0,210,255,0.4); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.95rem; color: var(--color-primary-light);">
-                      {{ review.customer_name|first|upper }}
+        <div id="reviewsScrollContainer" class="reviews-scroll-container" aria-label="Customer reviews list">
+          <div class="reviews-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 24px; width: 100%;">
+            {% for review in reviews %}
+              <div class="glass-card review-card-item {% if forloop.counter > 3 %}review-item-extra{% endif %}"
+                   data-review-index="{{ forloop.counter }}"
+                   style="padding: 22px 24px; border-radius: var(--radius-lg); border-left: 4px solid {% if review.is_verified_renter %}var(--color-success){% else %}var(--color-primary-light){% endif %}; display: {% if forloop.counter > 3 %}none{% else %}flex{% endif %}; flex-direction: column; justify-content: space-between; height: 100%;">
+                <div>
+                  <!-- Top Reviewer Row -->
+                  <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; gap: 12px;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <!-- Avatar circle -->
+                      <div style="width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, rgba(0,210,255,0.2), rgba(0,210,255,0.05)); border: 1px solid rgba(0,210,255,0.4); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.95rem; color: var(--color-primary-light);">
+                        {{ review.customer_name|first|upper }}
+                      </div>
+                      <div>
+                        <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                          <strong style="font-size: 0.95rem; color: var(--color-text-primary);">{{ review.customer_name }}</strong>
+                          {% if review.is_verified_renter %}
+                            <span class="badge" style="background: rgba(34, 197, 94, 0.15); color: var(--color-success); font-size: 0.7rem; padding: 2px 8px;">
+                              ✓ Verified Renter
+                            </span>
+                          {% endif %}
+                        </div>
+                        <div style="font-size: 0.75rem; color: var(--color-text-muted); margin-top: 2px;">
+                          {{ review.created_at|date:"M d, Y" }} &bull; <span style="color: var(--color-text-secondary); font-weight: 500;">{{ review.get_trip_type_display }}</span>
+                        </div>
+                      </div>
                     </div>
-                    <div>
-                      <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                        <strong style="font-size: 0.95rem; color: var(--color-text-primary);">{{ review.customer_name }}</strong>
-                        {% if review.is_verified_renter %}
-                          <span class="badge" style="background: rgba(34, 197, 94, 0.15); color: var(--color-success); font-size: 0.7rem; padding: 2px 8px;">
-                            ✓ Verified Renter
-                          </span>
-                        {% endif %}
-                      </div>
-                      <div style="font-size: 0.75rem; color: var(--color-text-muted); margin-top: 2px;">
-                        {{ review.created_at|date:"M d, Y" }} &bull; <span style="color: var(--color-text-secondary);">{{ review.get_trip_type_display }}</span>
-                      </div>
+
+                    <!-- Stars Display -->
+                    <div style="color: var(--color-warning); font-size: 1.05rem; letter-spacing: 1.5px; white-space: nowrap;">
+                      {% if review.rating == 5 %}★★★★★
+                      {% elif review.rating == 4 %}★★★★☆
+                      {% elif review.rating == 3 %}★★★☆☆
+                      {% elif review.rating == 2 %}★★☆☆☆
+                      {% else %}★☆☆☆☆{% endif %}
                     </div>
                   </div>
 
-                  <!-- Stars Display -->
-                  <div style="color: var(--color-warning); font-size: 1.05rem; letter-spacing: 1.5px; white-space: nowrap;">
-                    {% if review.rating == 5 %}★★★★★
-                    {% elif review.rating == 4 %}★★★★☆
-                    {% elif review.rating == 3 %}★★★☆☆
-                    {% elif review.rating == 2 %}★★☆☆☆
-                    {% else %}★☆☆☆☆{% endif %}
-                  </div>
+                  <!-- Review Headline -->
+                  {% if review.title %}
+                    <h4 style="font-size: 1rem; font-weight: 700; margin-bottom: 8px; color: var(--color-primary-light); line-height: 1.4;">
+                      "{{ review.title }}"
+                    </h4>
+                  {% endif %}
+
+                  <!-- Review Body -->
+                  <p style="color: var(--color-text-secondary); font-size: 0.875rem; line-height: 1.65; margin: 0;">
+                    {{ review.comment }}
+                  </p>
                 </div>
-
-                <!-- Review Headline -->
-                {% if review.title %}
-                  <h4 style="font-size: 1rem; font-weight: 700; margin-bottom: 8px; color: var(--color-primary-light); line-height: 1.4;">
-                    "{{ review.title }}"
-                  </h4>
-                {% endif %}
-
-                <!-- Review Body -->
-                <p style="color: var(--color-text-secondary); font-size: 0.875rem; line-height: 1.65; margin: 0;">
-                  {{ review.comment }}
-                </p>
               </div>
-            </div>
-          {% endfor %}
+            {% endfor %}
+          </div>
         </div>
+
+        <!-- Active Bottom Action Button ("View All Reviews") -->
+        {% if total_reviews > 3 %}
+          <div id="reviewsActionArea" style="text-align: center; margin-top: 26px;">
+            <button type="button" id="viewAllReviewsBtn" class="btn btn-secondary" style="min-width: 220px; font-weight: 700; padding: 12px 28px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; border-radius: var(--radius-md); box-shadow: 0 4px 16px rgba(0,0,0,0.3); border: 1px solid var(--color-border-light); cursor: pointer;" aria-expanded="false" aria-controls="reviewsScrollContainer">
+              <span id="viewAllReviewsBtnText">View All Reviews</span>
+              <span id="viewAllReviewsBadge" class="badge" style="background: rgba(0, 210, 255, 0.15); color: var(--color-primary-light); font-size: 0.75rem; padding: 2px 8px; border-radius: 12px;">{{ total_reviews }}</span>
+              <svg id="viewAllReviewsIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="transition: transform 0.3s ease;">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+          </div>
+        {% endif %}
       {% else %}
         <div style="text-align: center; padding: 48px 24px; background: rgba(255, 255, 255, 0.02); border-radius: var(--radius-lg); border: 1px dashed var(--color-border);">
           <div style="font-size: 2.5rem; margin-bottom: 12px;">🌟</div>
@@ -425,6 +554,59 @@ document.addEventListener('DOMContentLoaded', function() {
 
   const initialRating = parseInt(ratingInput ? ratingInput.value : 5) || 5;
   updateStars(initialRating);
+
+  // Handle Smooth Scrollable Reviews and Bottom Action Button ("View All Reviews")
+  const viewAllBtn = document.getElementById('viewAllReviewsBtn');
+  const viewAllBtnText = document.getElementById('viewAllReviewsBtnText');
+  const viewAllIcon = document.getElementById('viewAllReviewsIcon');
+  const reviewsContainer = document.getElementById('reviewsScrollContainer');
+  const extraReviewCards = document.querySelectorAll('.review-item-extra');
+
+  if (viewAllBtn && extraReviewCards.length > 0) {
+    let allReviewsExpanded = false;
+
+    viewAllBtn.addEventListener('click', function() {
+      allReviewsExpanded = !allReviewsExpanded;
+
+      if (allReviewsExpanded) {
+        // Reveal all extra reviews with animation
+        extraReviewCards.forEach(card => {
+          card.style.display = 'flex';
+          card.classList.add('review-item-revealed');
+        });
+
+        // Update button text and state
+        if (viewAllBtnText) viewAllBtnText.textContent = 'Show Less Reviews';
+        if (viewAllIcon) viewAllIcon.style.transform = 'rotate(180deg)';
+        viewAllBtn.classList.add('btn-active-state');
+        viewAllBtn.setAttribute('aria-expanded', 'true');
+
+        // Smoothly scroll the container to reveal the newly visible 4th review
+        if (extraReviewCards[0] && reviewsContainer) {
+          setTimeout(() => {
+            extraReviewCards[0].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }, 60);
+        }
+      } else {
+        // Hide extra reviews again
+        extraReviewCards.forEach(card => {
+          card.style.display = 'none';
+          card.classList.remove('review-item-revealed');
+        });
+
+        // Revert button text and state
+        if (viewAllBtnText) viewAllBtnText.textContent = 'View All Reviews';
+        if (viewAllIcon) viewAllIcon.style.transform = 'rotate(0deg)';
+        viewAllBtn.classList.remove('btn-active-state');
+        viewAllBtn.setAttribute('aria-expanded', 'false');
+
+        // Smoothly scroll container back to top
+        if (reviewsContainer) {
+          reviewsContainer.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      }
+    });
+  }
 });
 </script>
 {% endblock %}
