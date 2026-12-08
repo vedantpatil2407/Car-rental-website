@@ -95,6 +95,7 @@
           <span>{{ car.transmission }}</span> &bull;
           <span>{{ car.fuel_type }}</span> &bull;
           <span>{{ car.included_km }} km/d</span> &bull;
+          <span>📍 {% if car.locations.exists %}{{ car.locations.count }} Hub{{ car.locations.count|pluralize }}{% else %}All Hubs{% endif %}</span> &bull;
           <span style="color: var(--color-warning);">★ {{ car.average_rating }}</span>
         </div>
 
@@ -191,6 +192,9 @@
             </div>
             <div style="font-size: 0.75rem; color: var(--color-text-muted); margin-top: 2px;">
               {{ car.ac_status }} &bull; {{ car.included_km }} km/day incl.
+            </div>
+            <div style="font-size: 0.725rem; color: var(--color-primary-light); margin-top: 3px;">
+              📍 {% if car.locations.exists %}{{ car.locations.count }} Hub{{ car.locations.count|pluralize }}{% else %}All Hubs{% endif %}
             </div>
           </td>
           <td>

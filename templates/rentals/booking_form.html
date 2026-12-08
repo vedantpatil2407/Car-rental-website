@@ -98,7 +98,9 @@
           <select id="pickupLocation" name="pickup_location" class="form-select" required>
             <option value="">Select Pickup Point</option>
             {% for loc in locations %}
-              <option value="{{ loc.id }}">{{ loc.name }} — {{ loc.address }}</option>
+              <option value="{{ loc.id }}" {% if selected_location_id == loc.id|stringformat:"s" %}selected{% endif %}>
+                {{ loc.name }} — {{ loc.address }}
+              </option>
             {% endfor %}
           </select>
         </div>

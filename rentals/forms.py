@@ -160,7 +160,7 @@ class CarForm(forms.ModelForm):
             'brand', 'model', 'vehicle_class', 'badge',
             'price_per_day', 'security_deposit', 'included_km', 'extra_km_rate',
             'seats', 'fuel_type', 'transmission', 'ac_status',
-            'image_url', 'description', 'is_featured', 'is_active'
+            'locations', 'image_url', 'description', 'is_featured', 'is_active'
         ]
         widgets = {
             'brand': forms.TextInput(attrs={'class': 'form-input', 'placeholder': 'e.g. Mahindra, Hyundai, Toyota, Tata', 'required': True}),
@@ -175,6 +175,7 @@ class CarForm(forms.ModelForm):
             'fuel_type': forms.Select(attrs={'class': 'form-select'}),
             'transmission': forms.Select(attrs={'class': 'form-select'}),
             'ac_status': forms.TextInput(attrs={'class': 'form-input', 'placeholder': 'e.g. Cold Climate Control A/C'}),
+            'locations': forms.CheckboxSelectMultiple(),
             'image_url': forms.URLInput(attrs={'class': 'form-input', 'placeholder': 'https://images.unsplash.com/... or vehicle photo link', 'id': 'carImageUrlInput'}),
             'description': forms.Textarea(attrs={'class': 'form-input', 'rows': 4, 'placeholder': 'Key features, trunk capacity, highway performance, cleanliness notes...'}),
             'is_featured': forms.CheckboxInput(attrs={'class': 'form-checkbox', 'id': 'isFeaturedCheckbox', 'style': 'width: 18px; height: 18px; cursor: pointer;'}),

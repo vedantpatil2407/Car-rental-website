@@ -15,8 +15,20 @@
     </div>
 
     <!-- Filter / Sort Bar -->
-    <div class="card" style="margin-bottom: 32px; padding: 20px; background-color: var(--color-surface-elevated);">
-      <form method="GET" action="{% url 'cars_list' %}" class="grid grid-4" style="gap: 16px; align-items: flex-end;">
+    <div class="card" style="margin-bottom: 24px; padding: 20px; background-color: var(--color-surface-elevated);">
+      <form method="GET" action="{% url 'cars_list' %}" class="grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; align-items: flex-end;">
+        <div>
+          <label class="form-label">Pickup Location</label>
+          <select name="location" class="form-control">
+            <option value="">All Locations</option>
+            {% for loc in locations %}
+              <option value="{{ loc.id }}" {% if selected_location_id == loc.id|stringformat:"s" %}selected{% endif %}>
+                {{ loc.name }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
         <div>
           <label class="form-label">Vehicle Class</label>
           <select name="vehicle_class" class="form-control">
@@ -49,12 +61,37 @@
           </select>
         </div>
 
+        {% if pickup_date %}
+          <input type="hidden" name="pickup_date" value="{{ pickup_date }}">
+        {% endif %}
+        {% if return_date %}
+          <input type="hidden" name="return_date" value="{{ return_date }}">
+        {% endif %}
+
         <div class="flex gap-2">
           <button type="submit" class="btn btn-primary" style="flex: 1;">Filter</button>
           <a href="{% url 'cars_list' %}" class="btn btn-secondary">Reset</a>
         </div>
       </form>
     </div>
+
+    <!-- Active Filter Indicators -->
+    {% if selected_location or pickup_date %}
+      <div style="margin-bottom: 24px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+        <span style="font-size: 0.825rem; color: var(--color-text-muted);">Active Filters:</span>
+        {% if selected_location %}
+          <span class="badge" style="background: rgba(0, 210, 255, 0.15); color: var(--color-primary-light); font-size: 0.8rem; padding: 4px 10px; border: 1px solid rgba(0, 210, 255, 0.3);">
+            📍 Pickup Hub: {{ selected_location.name }}
+          </span>
+        {% endif %}
+        {% if pickup_date and return_date %}
+          <span class="badge" style="background: rgba(16, 185, 129, 0.15); color: var(--color-success); font-size: 0.8rem; padding: 4px 10px; border: 1px solid rgba(16, 185, 129, 0.3);">
+            📅 {{ pickup_date }} &rarr; {{ return_date }}
+          </span>
+        {% endif %}
+        <a href="{% url 'cars_list' %}" style="font-size: 0.8rem; color: var(--color-text-muted); text-decoration: underline; margin-left: 4px;">Clear all</a>
+      </div>
+    {% endif %}
 
     <!-- Cars Grid -->
     {% if cars %}
@@ -129,12 +166,18 @@
 
               <!-- Actions -->
               <div class="car-card-actions">
-                <a href="https://wa.me/{{ BUSINESS_WHATSAPP }}?text=Hi%20{{ BUSINESS_NAME }}%2C%20is%20the%20{{ car.brand }}%20{{ car.model }}%20available%20for%20rental%3F" target="_blank" rel="noopener" class="btn btn-whatsapp btn-sm" title="Ask on WhatsApp">
+                <a href="https://wa.me/{{ BUSINESS_WHATSAPP }}?text=Hi%20{{ BUSINESS_NAME }}%2C%20is%20the%20{{ car.brand }}%20{{ car.model }}%20available%20for%20rental{% if selected_location %}%20at%20{{ selected_location.name|urlencode }}{% endif %}%3F" target="_blank" rel="noopener" class="btn btn-whatsapp btn-sm" title="Ask on WhatsApp">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.771-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.312.045-.634.072-1.895-.447-1.611-.664-2.64-2.316-2.721-2.424-.08-.108-.654-.87-.654-1.656 0-.786.413-1.172.56-1.332.146-.16.32-.2.427-.2.106 0 .213.002.307.006.098.005.23-.037.36.276.133.32.453 1.107.494 1.188.04.08.067.174.013.281-.053.107-.08.174-.16.267-.08.093-.17.207-.243.277-.08.08-.163.167-.07.327.094.16.417.688.895 1.114.614.548 1.133.718 1.293.799.16.08.254.067.347-.04.094-.107.4-.467.507-.627.107-.16.214-.134.36-.08.147.054.934.441 1.094.521.16.08.267.12.307.187.04.067.04.387-.104.792z"/></svg>
                 </a>
-                <a href="{% url 'car_detail' car.id %}" class="btn btn-primary btn-sm">
-                  <span>Request Car</span>
-                </a>
+                {% if car.is_available_selected %}
+                  <a href="{% url 'car_detail' car.id %}?{% if selected_location_id %}location={{ selected_location_id }}&{% endif %}{% if pickup_date %}pickup_date={{ pickup_date }}&{% endif %}{% if return_date %}return_date={{ return_date }}{% endif %}" class="btn btn-primary btn-sm">
+                    <span>Request Car</span>
+                  </a>
+                {% else %}
+                  <a href="{% url 'car_detail' car.id %}?{% if selected_location_id %}location={{ selected_location_id }}&{% endif %}" class="btn btn-secondary btn-sm" title="Unavailable for chosen dates or pickup location">
+                    <span>Check Dates</span>
+                  </a>
+                {% endif %}
               </div>
             </div>
           </div>

@@ -85,6 +85,12 @@ class Car(models.Model):
     description = models.TextField(blank=True, default="")
     is_featured = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
+    locations = models.ManyToManyField(
+        Location,
+        blank=True,
+        related_name='cars',
+        help_text="Pickup locations / hubs where this vehicle is available"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -124,6 +130,20 @@ class Car(models.Model):
         if exclude_booking_id:
             bookings = bookings.exclude(id=exclude_booking_id)
         return not bookings.exists()
+
+    def is_available_at_location(self, location_id):
+        """Check if vehicle is available at given location ID (available if assigned or if fleet-wide)."""
+        if not location_id:
+            return True
+        if not self.locations.exists():
+            return True
+        return self.locations.filter(id=location_id).exists()
+
+    def is_available_for_dates_and_location(self, pickup_date, return_date, location_id=None, exclude_booking_id=None):
+        """Combined availability check across both schedule dates and physical pickup location."""
+        if not self.is_available_at_location(location_id):
+            return False
+        return self.is_available_for_dates(pickup_date, return_date, exclude_booking_id=exclude_booking_id)
 
 
 def generate_booking_ref():

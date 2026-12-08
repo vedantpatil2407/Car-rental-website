@@ -32,15 +32,27 @@ def home_view(request):
 
 
 def cars_list_view(request):
-    """Render fleet catalog with live filtering and availability indicators."""
+    """Render fleet catalog with live location, class, fuel, and date availability indicators."""
     cars_qs = Car.objects.filter(is_active=True)
 
+    selected_location_id = request.GET.get('location', '').strip()
     selected_class = request.GET.get('vehicle_class', '').strip()
     selected_trans = request.GET.get('transmission', '').strip()
     selected_fuel = request.GET.get('fuel_type', '').strip()
     search_query = request.GET.get('q', '').strip()
     pickup_date_str = request.GET.get('pickup_date', '').strip()
     return_date_str = request.GET.get('return_date', '').strip()
+
+    selected_location = None
+    if selected_location_id:
+        try:
+            loc_id = int(selected_location_id)
+            selected_location = Location.objects.filter(id=loc_id, is_active=True).first()
+            if selected_location:
+                # Filter cars stationed at this hub or available across all locations
+                cars_qs = cars_qs.filter(Q(locations=selected_location) | Q(locations__isnull=True)).distinct()
+        except (ValueError, TypeError):
+            selected_location_id = ''
 
     if selected_class:
         cars_qs = cars_qs.filter(vehicle_class__iexact=selected_class)
@@ -55,7 +67,7 @@ def cars_list_view(request):
             Q(badge__icontains=search_query)
         )
 
-    # Date availability filtering
+    # Date and Location availability filtering
     p_date = None
     r_date = None
     if pickup_date_str and return_date_str:
@@ -68,8 +80,11 @@ def cars_list_view(request):
     cars_list = []
     for car in cars_qs:
         car.is_available_selected = True
+        loc_id_check = selected_location.id if selected_location else None
         if p_date and r_date:
-            car.is_available_selected = car.is_available_for_dates(p_date, r_date)
+            car.is_available_selected = car.is_available_for_dates_and_location(p_date, r_date, location_id=loc_id_check)
+        elif loc_id_check:
+            car.is_available_selected = car.is_available_at_location(loc_id_check)
         cars_list.append(car)
 
     locations = Location.objects.filter(is_active=True)
@@ -77,6 +92,8 @@ def cars_list_view(request):
     return render(request, 'rentals/cars.html', {
         'cars': cars_list,
         'locations': locations,
+        'selected_location': selected_location,
+        'selected_location_id': selected_location_id,
         'selected_class': selected_class,
         'selected_trans': selected_trans,
         'selected_fuel': selected_fuel,
@@ -124,9 +141,24 @@ def car_detail_view(request, car_id):
     }
     review_form = CarReviewForm(initial=initial_review_data)
 
+    # Location & booking search continuity
+    location_param = request.GET.get('location', '').strip()
+    pickup_date_param = request.GET.get('pickup_date', '').strip()
+    return_date_param = request.GET.get('return_date', '').strip()
+    selected_location = None
+    if location_param:
+        try:
+            selected_location = Location.objects.filter(id=int(location_param), is_active=True).first()
+        except (ValueError, TypeError):
+            location_param = ''
+
     return render(request, 'rentals/car_detail.html', {
         'car': car,
         'locations': locations,
+        'selected_location': selected_location,
+        'location_param': location_param,
+        'pickup_date_param': pickup_date_param,
+        'return_date_param': return_date_param,
         'similar_cars': similar_cars,
         'today': today,
         'default_return': default_return,
@@ -207,6 +239,7 @@ def booking_form_view(request, car_id):
     
     pickup_date_param = request.GET.get('pickup_date', '')
     return_date_param = request.GET.get('return_date', '')
+    location_param = request.GET.get('location', '').strip()
 
     today = date.today().isoformat()
     default_return = (date.today() + timedelta(days=2)).isoformat()
@@ -218,6 +251,7 @@ def booking_form_view(request, car_id):
         'default_return': default_return,
         'pickup_date_param': pickup_date_param or today,
         'return_date_param': return_date_param or default_return,
+        'selected_location_id': location_param,
     })
 
 
@@ -262,14 +296,21 @@ def booking_submit_view(request):
         if return_date_val < pickup_date_val:
             return_date_val = pickup_date_val
 
-        # Fleet Availability Check
-        if not car.is_available_for_dates(pickup_date_val, return_date_val):
-            messages.error(
-                request,
-                f"Selected vehicle {car.brand} {car.model} is already booked from {pickup_date_val} to {return_date_val}. Please select alternative dates or choose another car from our fleet."
-            )
+        # Fleet & Location Availability Check
+        if not car.is_available_for_dates_and_location(pickup_date_val, return_date_val, location_id=pickup_loc_id):
             from django.urls import reverse
-            return redirect(f"{reverse('booking_form', args=[car.id])}?pickup_date={pickup_date_val}&return_date={return_date_val}")
+            if not car.is_available_at_location(pickup_loc_id):
+                loc_name = pickup_location.name if pickup_location else "the chosen pickup hub"
+                messages.error(
+                    request,
+                    f"Selected vehicle {car.brand} {car.model} is not available for pickup at {loc_name}. Please choose another pickup hub or vehicle."
+                )
+            else:
+                messages.error(
+                    request,
+                    f"Selected vehicle {car.brand} {car.model} is already booked from {pickup_date_val} to {return_date_val}. Please select alternative dates or choose another car from our fleet."
+                )
+            return redirect(f"{reverse('booking_form', args=[car.id])}?pickup_date={pickup_date_val}&return_date={return_date_val}&location={pickup_loc_id or ''}")
 
         policy_accepted = request.POST.get('policy_accepted') in ['on', 'true', '1', True]
 
@@ -583,6 +624,7 @@ def admin_car_create_view(request):
             'seats': 5,
             'is_active': True,
             'is_featured': False,
+            'locations': Location.objects.filter(is_active=True),
             'image_url': 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=800&auto=format&fit=crop&q=80',
         })
 
